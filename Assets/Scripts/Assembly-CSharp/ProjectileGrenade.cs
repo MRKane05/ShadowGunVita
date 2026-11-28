@@ -15,6 +15,63 @@ public class ProjectileGrenade : Projectile
 
 	private Collider m_WaterVolume;
 
+	// Player grenade launcher fire modes (Projectile.InitSettings.Mode)
+	public const int ModeTimed = 0;   // original: fuse, or explode on a direct hit on an enemy
+
+	public const int ModeImpact = 1;  // explode on the first thing it hits
+
+	public const int ModeSticky = 2;  // stick to the first thing it hits, explode shortly after
+
+	public float m_StickyFuse = 1.5f;
+
+	private static readonly Color[] s_ModeColours = new Color[3]
+	{
+		new Color(1f, 0.12f, 0.05f, 1f),
+		new Color(1f, 0.85f, 0.05f, 1f),
+		new Color(0.15f, 1f, 0.15f, 1f)
+	};
+
+	private int m_Mode;
+
+	private bool m_Stuck;
+
+	private Renderer m_Blinker;
+
+	private MaterialPropertyBlock m_BlinkerProps;
+
+	// Tints the blinking light by fire mode (player grenades only; enemy grenades keep the material colour)
+	private void SetBlinkerColour(bool playerGrenade)
+	{
+		if (m_Blinker == null)
+		{
+			Transform blinker = base.transform.Find("BlikacAlarmed");
+			m_Blinker = (blinker != null) ? blinker.GetComponent<Renderer>() : null;
+			m_BlinkerProps = new MaterialPropertyBlock();
+		}
+		if (m_Blinker == null)
+		{
+			return;
+		}
+		m_BlinkerProps.Clear();
+		if (playerGrenade)
+		{
+			m_BlinkerProps.SetColor("_Color", s_ModeColours[Mathf.Clamp(m_Mode, 0, s_ModeColours.Length - 1)]);
+		}
+		m_Blinker.SetPropertyBlock(m_BlinkerProps);
+	}
+
+	private void Stick(Transform to)
+	{
+		m_Stuck = true;
+		Rigidbody body = base.GetComponent<Rigidbody>();
+		body.velocity = Vector3.zero;
+		body.angularVelocity = Vector3.zero;
+		body.isKinematic = true;
+		base.transform.parent = to;
+		CancelInvoke("Explode");
+		Invoke("Explode", m_StickyFuse);
+	}
+
 	private void OnDestroy()
 	{
 		m_Explosion = null;
@@ -25,6 +82,11 @@ public class ProjectileGrenade : Projectile
 		base.Transform.position = pos;
 		base.Transform.forward = dir;
 		Settings = inSettings;
+		// Fuse modes come from the player's grenade launcher and from rocket cluster bomblets.
+		bool playerFuse = inSettings.Weapon == E_WeaponType.GrenadeLauncher || inSettings.Weapon == E_WeaponType.RocketLauncher;
+		m_Mode = playerFuse ? inSettings.Mode : ModeTimed;
+		m_Stuck = false;
+		SetBlinkerColour(playerFuse);
 		m_PlayHitSound = m_PlayHitSoundCount;
 		Invoke("Explode", m_ExplodeAfter);
 		base.GetComponent<Rigidbody>().velocity = base.transform.forward * base.Speed;
@@ -40,6 +102,12 @@ public class ProjectileGrenade : Projectile
 	{
 		m_WaterVolume = null;
 		CancelInvoke();
+		if (m_Stuck)
+		{
+			m_Stuck = false;
+			base.transform.parent = null;
+			base.GetComponent<Rigidbody>().isKinematic = false;
+		}
 		base.GetComponent<Rigidbody>().Sleep();
 	}
 
@@ -63,6 +131,24 @@ public class ProjectileGrenade : Projectile
 	{
 		if (!IsInvoking("Explode") || ((bool)base.Agent && collision.transform.IsChildOf(base.Agent.Transform)))
 		{
+			return;
+		}
+		if (m_Mode == ModeImpact)
+		{
+			// Bomblets from the same cluster touch each other as they leave; don't let them set each other off.
+			if (collision.gameObject.GetComponentInParent<ProjectileGrenade>() != null)
+			{
+				return;
+			}
+			Explode();
+			return;
+		}
+		if (m_Mode == ModeSticky)
+		{
+			if (!m_Stuck)
+			{
+				Stick(collision.transform);
+			}
 			return;
 		}
 		Agent component = collision.gameObject.GetComponent<Agent>();

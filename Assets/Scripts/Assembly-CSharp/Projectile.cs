@@ -32,6 +32,17 @@ public class Projectile : MonoBehaviour
 
 		public Transform IgnoreTransform;
 
+		// Weapon fire mode for projectiles that behave differently per mode (grenade fuse: 0 timed,
+		// 1 impact, 2 sticky). See WeaponBase.FireMode.ProjectileMode.
+		public int Mode;
+
+		// Damage falloff with distance (see WeaponBase.FireMode); FalloffEnd 0 = none
+		public float FalloffStart;
+
+		public float FalloffEnd;
+
+		public float FalloffMinMul = 1f;
+
 		public InitSettings()
 		{
 		}
@@ -44,6 +55,10 @@ public class Projectile : MonoBehaviour
 			Agent = inSettings.Agent;
 			Weapon = inSettings.Weapon;
 			IgnoreTransform = inSettings.IgnoreTransform;
+			Mode = inSettings.Mode;
+			FalloffStart = inSettings.FalloffStart;
+			FalloffEnd = inSettings.FalloffEnd;
+			FalloffMinMul = inSettings.FalloffMinMul;
 		}
 
 		public InitSettings(InitSettingsInspector inSettings)
@@ -70,11 +85,21 @@ public class Projectile : MonoBehaviour
 
 	public Transform Transform { get; private set; }
 
+	// Where this projectile was fired from, for damage falloff
+	protected Vector3 m_StartPos;
+
 	public float Damage
 	{
 		get
 		{
-			return Settings.Damage;
+			if (Settings.FalloffEnd <= 0f)
+			{
+				return Settings.Damage;
+			}
+			// Read at the moment of the hit, when the projectile sits on the hit point
+			float dist = Vector3.Distance(m_StartPos, Transform.position);
+			float t = Mathf.InverseLerp(Settings.FalloffStart, Mathf.Max(Settings.FalloffEnd, Settings.FalloffStart + 0.01f), dist);
+			return Settings.Damage * Mathf.Lerp(1f, Settings.FalloffMinMul, Mathf.SmoothStep(0f, 1f, t));
 		}
 	}
 
@@ -132,6 +157,7 @@ public class Projectile : MonoBehaviour
 		Transform.position = pos;
 		Transform.forward = dir;
 		Settings = inSettings;
+		m_StartPos = pos;
 		Timer = 0f;
 		Hit = false;
 		ignoreThisHit = false;

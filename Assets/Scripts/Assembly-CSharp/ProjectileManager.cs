@@ -121,8 +121,13 @@ public class ProjectileManager : MonoBehaviour
 		{
 			return;
 		}
-		foreach (Projectile activeProjectile in ActiveProjectiles)
+		// Index loop over the projectiles that existed at the start of the frame: a projectile can
+		// spawn more while it updates (rocket cluster bomblets), which would break a foreach.
+		// New ones start updating next frame.
+		int count = ActiveProjectiles.Count;
+		for (int i = 0; i < count; i++)
 		{
+			Projectile activeProjectile = ActiveProjectiles[i];
 			if (!activeProjectile.IsFinished())
 			{
 				activeProjectile.ProjectileUpdate();
@@ -138,6 +143,7 @@ public class ProjectileManager : MonoBehaviour
 			{
 				ReturnProjectile(ActiveProjectiles[i]);
 				ActiveProjectiles.RemoveAt(i);
+				i--; // the next projectile has moved into this slot
 			}
 		}
 	}

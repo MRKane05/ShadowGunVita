@@ -33,12 +33,12 @@ public class PlayerControlsPC
 
 		private float GetSensitivityX()
 		{
-			return sensitivityX * GuiOptions.sensitivity;
+			return sensitivityX * GuiOptions.sensitivity * (((bool)GameCamera.Instance) ? GameCamera.Instance.ZoomSensitivityScale : 1f);
 		}
 
 		private float GetSensitivityY()
 		{
-			return sensitivityY * GuiOptions.sensitivity;
+			return sensitivityY * GuiOptions.sensitivity * (((bool)GameCamera.Instance) ? GameCamera.Instance.ZoomSensitivityScale : 1f);
 		}
 
 		public void Update()
@@ -199,6 +199,8 @@ public class PlayerControlsPC
 		{
 			ChangeWeapon(E_WeaponType.Gatling);
 		}
+		// Fire mode (T) is read by PlayerControlsGamepad, which also runs in the editor; reading it
+		// here too would switch twice per press
 	}
 
 	private void ChangeWeapon(E_WeaponType type)

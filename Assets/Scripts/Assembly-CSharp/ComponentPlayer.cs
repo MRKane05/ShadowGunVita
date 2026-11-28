@@ -348,6 +348,20 @@ public class ComponentPlayer : MonoBehaviour
 		Owner.WeaponComponent.AddAmmoToAllWeapon();
 	}
 
+	// Next fire mode for the weapon in hand (Triangle / T); the HUD shows the new mode's name
+	public void CycleFireMode()
+	{
+		if (!Owner.IsAlive || Owner.WeaponComponent == null)
+		{
+			return;
+		}
+		WeaponBase weapon = Owner.WeaponComponent.GetCurrentWeapon();
+		if (weapon != null && weapon.NextFireMode() && (bool)GuiHUD.Instance)
+		{
+			GuiHUD.Instance.ShowFireMode(weapon.FireModeName);
+		}
+	}
+
 	public void AddWeaponToInventory(E_WeaponType weapon)
 	{
 		Owner.WeaponComponent.AddWeapon(weapon);

@@ -10,6 +10,10 @@ using UnityEngine;
 // the player's bones. Bones the player doesn't have (such as Sara's jaw) are added to the player's
 // skeleton in their rest pose, worked out from the mesh's bind poses.
 //
+// Rigid-part characters (MongoMan, the level 5 boss robot) are built from separate solid meshes,
+// one per bone, so they are drawn by copying those meshes onto the player's matching bones instead
+// (see RigidPart and ApplyRigid).
+//
 // The chosen skin is GuiOptions.playerSkin, applied by ComponentPlayer.Start.
 public static class PlayerSkins
 {
@@ -38,6 +42,22 @@ public static class PlayerSkins
 		{
 			BoneScales = boneScales;
 			return this;
+		}
+
+		// ...or rigid parts copied from PrefabResource onto the player's bones (MongoMan)
+		public RigidPart[] RigidParts;
+
+		// Size of the rigid parts on the player (the boss is built about 33x player size)
+		public float RigidScale = 1f;
+
+		public static Skin FromRigid(string name, string prefabResource, float scale, params RigidPart[] parts)
+		{
+			Skin skin = new Skin();
+			skin.Name = name;
+			skin.PrefabResource = prefabResource;
+			skin.RigidScale = scale;
+			skin.RigidParts = parts;
+			return skin;
 		}
 
 		// true = the player's own model
@@ -69,6 +89,59 @@ public static class PlayerSkins
 		}
 	}
 
+	// One solid part of a rigid-part skin, attached to one of the player's bones.
+	//
+	// The boss and the player have different rest poses and their bones point along different
+	// local axes, so each part is turned to fit: the part's direction in the boss (PartFrom ->
+	// PartTo, in the boss prefab's pose) is lined up with the bone's direction in the player
+	// (BoneFrom -> BoneTo, in the player's bind pose), using the character's facing to set the
+	// twist. A "#" as PartTo means the centre of the part's own mesh (for parts with no child).
+	//
+	// The part is copied with its children, except other parts, the Extra objects (copied under
+	// this part instead, keeping their place relative to it) and the boss-only objects in
+	// s_RigidSkip. Tuning, if a part looks off in game:
+	//   ScaleMul    - size relative to the skin's RigidScale
+	//   AxisOffset  - metres to slide the part along the bone direction (+ toward BoneTo)
+	//   Tweak       - extra rotation in degrees, in the part's own axes
+	public class RigidPart
+	{
+		public string Part;
+
+		public string Bone;
+
+		public string PartFrom;
+
+		public string PartTo;
+
+		public string BoneFrom;
+
+		public string BoneTo;
+
+		public string[] Extra;
+
+		public float ScaleMul = 1f;
+
+		public float AxisOffset;
+
+		public Vector3 Tweak;
+
+		public RigidPart(string part, string bone, string partFrom, string partTo, string boneFrom, string boneTo, params string[] extra)
+		{
+			Part = part;
+			Bone = bone;
+			PartFrom = partFrom;
+			PartTo = partTo;
+			BoneFrom = boneFrom;
+			BoneTo = boneTo;
+			Extra = extra;
+		}
+	}
+
+	// Boss weapons, hit zones and effects, left out of the MongoMan skin (prefix match)
+	private static readonly string[] s_RigidSkip = new string[] { "gun", "rocket", "grenade", "howling", "muzzle", "p_RocketSteam", "boss_dech" };
+
+	private const string RigidPartPrefix = "Skin_";
+
 	public static readonly Skin[] Skins = new Skin[]
 	{
 		Skin.FromPrefab("Default", null),
@@ -84,7 +157,27 @@ public static class PlayerSkins
 			"pelvis", "chest", "Larm", "Lshoulder", "neck", "head", "Ribs", "stomach", "Lthigh", "Rarm",
 			"Rshoulder", "Rthigh", "Lcalf", "Lfoot", "Lforearm", "Lthumb", "Lwrist", "Lfingers", "Rcalf", "Rfoot",
 			"Rforearm", "Rthumb", "Rwrist", "Rfingers", "face_jaw"
-		}, new string[2] { "face_jaw", "head" }).WithBoneScales("head", 1.1f) // bigger head evens out her head/shoulder ratio
+		}, new string[2] { "face_jaw", "head" }).WithBoneScales("head", 1.1f), // bigger head evens out her head/shoulder ratio
+		// MongoMan, the Doctor's robot form (level 5 boss), without his weapons. His torso is
+		// shorter than the player's for his limb size, so the torso parts are scaled up a little.
+		Skin.FromRigid("MongoMan", "enemies/Enemy_MinibossL05", 0.03f,
+			new RigidPart("pelvis", "pelvis", "pelvis", "body", "pelvis", "stomach") { ScaleMul = 1.25f }, // carries the belly plate
+			new RigidPart("body", "stomach", "body", "head", "stomach", "neck", "Hearth", "heartglow") { ScaleMul = 1.25f },
+			new RigidPart("head", "head", "body", "head", "neck", "head") { ScaleMul = 1.2f }, // carries chin, eyes, mouth glow
+			new RigidPart("Larm", "Larm", "Larm", "Lforearm", "Larm", "Lforearm"),
+			new RigidPart("Lforearm", "Lforearm", "Lforearm", "Lhand", "Lforearm", "Lwrist"),
+			new RigidPart("Lhand", "Lwrist", "Lhand", "Lfingers", "Lwrist", "Lfingers"),
+			new RigidPart("Lfingers", "Lfingers", "Lhand", "Lfingers", "Lwrist", "Lfingers", "Lfinger"),
+			new RigidPart("Lthumb", "Lthumb", "Lhand", "Lthumb", "Lwrist", "Lthumb"),
+			new RigidPart("Rarm", "Rarm", "Rarm", "Rforearm", "Rarm", "Rforearm"),
+			new RigidPart("Rforearm", "Rforearm", "Rforearm", "Rhand", "Rforearm", "Rwrist"),
+			new RigidPart("Rhand", "Rwrist", "Rhand", "Rfingers", "Rwrist", "Rfingers"),
+			new RigidPart("Rfingers", "Rfingers", "Rhand", "Rfingers", "Rwrist", "Rfingers", "Rfinger"),
+			new RigidPart("Rthumb", "Rthumb", "Rhand", "Rthumb", "Rwrist", "Rthumb"),
+			new RigidPart("Lthigh", "Lthigh", "Lthigh", "Lcalf", "Lthigh", "Lcalf") { ScaleMul = 0.95f },
+			new RigidPart("Lcalf", "Lcalf", "Lcalf", "#", "Lcalf", "Lfoot") { ScaleMul = 0.95f },
+			new RigidPart("Rthigh", "Rthigh", "Rthigh", "Rcalf", "Rthigh", "Rcalf") { ScaleMul = 0.95f },
+			new RigidPart("Rcalf", "Rcalf", "Rcalf", "#", "Rcalf", "Rfoot") { ScaleMul = 0.95f })
 	};
 
 	// The player's own model, captured before the first swap so it can be put back
@@ -176,6 +269,12 @@ public static class PlayerSkins
 		}
 
 		Skin skin = Skins[ClampIndex(index)];
+		RemoveRigidParts(player);
+		if (skin.RigidParts != null)
+		{
+			RestoreBoneScales(original);
+			return ApplyRigid(player, renderer, original, skin);
+		}
 		if (skin.IsDefault)
 		{
 			RestoreBoneScales(original);
@@ -312,6 +411,306 @@ public static class PlayerSkins
 		// Generous box around the pelvis so the character is never culled while on screen
 		localBounds = new Bounds(Vector3.zero, new Vector3(2.5f, 2.5f, 2.5f));
 		return true;
+	}
+
+	// ---- Rigid-part skins ----------------------------------------------------------------------
+
+	private static Mesh s_EmptyMesh;
+
+	private static void RemoveRigidParts(AgentHuman player)
+	{
+		PlayerRigidSkin rigid = player.GetComponent<PlayerRigidSkin>();
+		if (rigid != null)
+		{
+			rigid.RemoveParts();
+			Object.Destroy(rigid);
+		}
+	}
+
+	// Where one rigid part goes on the player: its bone, and its local placement under that bone
+	public class RigidPlacement
+	{
+		public RigidPart Part;
+
+		public Transform Source; // the part in the skin's prefab
+
+		public int Bone; // index into the player's bones / bind poses
+
+		public Vector3 LocalPosition;
+
+		public Quaternion LocalRotation;
+
+		public float Scale;
+	}
+
+	// Works out every part's placement against the player's bind pose (its rest pose), given as
+	// the player mesh's bones and bind poses, and the rotation from the characters' own space
+	// (facing +Z) to the player's mesh space. Also used by the editor's MongoMan exporter.
+	public static List<RigidPlacement> ComputeRigidPlacements(Skin skin, GameObject prefab, Transform[] bones, Matrix4x4[] bindPoses, Quaternion charToMesh, out Dictionary<string, Transform> source, out HashSet<string> skip)
+	{
+		List<RigidPlacement> placements = new List<RigidPlacement>();
+
+		// The prefab's transforms by name, read straight from the asset (never instantiated, so
+		// none of its scripts run)
+		source = new Dictionary<string, Transform>();
+		Transform[] sourceTransforms = prefab.GetComponentsInChildren<Transform>(true);
+		for (int i = 0; i < sourceTransforms.Length; i++)
+		{
+			if (!source.ContainsKey(sourceTransforms[i].name))
+			{
+				source.Add(sourceTransforms[i].name, sourceTransforms[i]);
+			}
+		}
+
+		Dictionary<string, int> boneIndex = new Dictionary<string, int>();
+		for (int i = 0; i < bones.Length && i < bindPoses.Length; i++)
+		{
+			if (bones[i] != null && !boneIndex.ContainsKey(bones[i].name))
+			{
+				boneIndex.Add(bones[i].name, i);
+			}
+		}
+
+		skip = new HashSet<string>();
+		foreach (RigidPart part in skin.RigidParts)
+		{
+			skip.Add(part.Part);
+			if (part.Extra != null)
+			{
+				foreach (string extra in part.Extra)
+				{
+					skip.Add(extra);
+				}
+			}
+		}
+
+		Vector3 forward = charToMesh * Vector3.forward;
+		Vector3 up = charToMesh * Vector3.up;
+		Quaternion sourceRootInv = Quaternion.Inverse(prefab.transform.rotation);
+		foreach (RigidPart part in skin.RigidParts)
+		{
+			Transform sourcePart;
+			int bone;
+			if (!source.TryGetValue(part.Part, out sourcePart) || !boneIndex.TryGetValue(part.Bone, out bone))
+			{
+				Debug.LogWarning("[PlayerSkin] " + skin.Name + ": no part " + part.Part + " or bone " + part.Bone);
+				continue;
+			}
+			Vector3 partFrom, partTo, boneFrom, boneTo;
+			if (!SourcePoint(source, part.PartFrom, sourcePart, out partFrom) || !SourcePoint(source, part.PartTo, sourcePart, out partTo)
+				|| !BindPoint(boneIndex, bindPoses, part.BoneFrom, out boneFrom) || !BindPoint(boneIndex, bindPoses, part.BoneTo, out boneTo))
+			{
+				Debug.LogWarning("[PlayerSkin] " + skin.Name + ": can't find the direction points for " + part.Part);
+				continue;
+			}
+			Vector3 partAxis = (charToMesh * (sourceRootInv * (partTo - partFrom))).normalized;
+			Vector3 boneAxis = (boneTo - boneFrom).normalized;
+
+			// The part's rotation in mesh space with the player in its rest pose: its rest rotation
+			// in the prefab, turned so its direction lines up with the bone's
+			Quaternion fit = AxisFrame(boneAxis, forward, up) * Quaternion.Inverse(AxisFrame(partAxis, forward, up));
+			Quaternion partRest = fit * charToMesh * (sourceRootInv * sourcePart.rotation);
+			Quaternion boneRest = MatrixRotation(bindPoses[bone].inverse);
+
+			RigidPlacement placement = new RigidPlacement();
+			placement.Part = part;
+			placement.Source = sourcePart;
+			placement.Bone = bone;
+			placement.LocalRotation = Quaternion.Inverse(boneRest) * partRest * Quaternion.Euler(part.Tweak);
+			placement.LocalPosition = Quaternion.Inverse(boneRest) * (boneAxis * part.AxisOffset);
+			placement.Scale = skin.RigidScale * part.ScaleMul;
+			placements.Add(placement);
+		}
+		return placements;
+	}
+
+	// An Extra object's placement under its part, keeping its place relative to the part in the prefab
+	public static void ExtraLocalTransform(Transform part, Transform extra, out Vector3 position, out Quaternion rotation, out Vector3 scale)
+	{
+		position = part.InverseTransformPoint(extra.position);
+		rotation = Quaternion.Inverse(part.rotation) * extra.rotation;
+		Vector3 a = extra.lossyScale;
+		Vector3 b = part.lossyScale;
+		scale = new Vector3(a.x / b.x, a.y / b.y, a.z / b.z);
+	}
+
+	// Whether a child object is copied along with its part
+	public static bool CopyChild(string name, HashSet<string> skip)
+	{
+		return !skip.Contains(name) && !IsRigidSkip(name);
+	}
+
+	public static int FindSkin(string name)
+	{
+		for (int i = 0; i < Skins.Length; i++)
+		{
+			if (Skins[i].Name == name)
+			{
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private static bool ApplyRigid(AgentHuman player, SkinnedMeshRenderer renderer, OriginalModel original, Skin skin)
+	{
+		GameObject prefab = Resources.Load(skin.PrefabResource, typeof(GameObject)) as GameObject;
+		if (prefab == null)
+		{
+			Debug.LogWarning("[PlayerSkin] Can't load " + skin.PrefabResource);
+			return false;
+		}
+		// The animated pose changes every frame, so the player's bind pose comes from its own mesh
+		Quaternion charToMesh = Quaternion.Inverse(renderer.transform.rotation) * player.Transform.rotation;
+		Dictionary<string, Transform> source;
+		HashSet<string> skip;
+		List<RigidPlacement> placements = ComputeRigidPlacements(skin, prefab, original.Bones, original.Mesh.bindposes, charToMesh, out source, out skip);
+
+		PlayerRigidSkin rigid = player.gameObject.AddComponent<PlayerRigidSkin>();
+		rigid.Source = renderer;
+		int layer = renderer.gameObject.layer;
+		foreach (RigidPlacement placement in placements)
+		{
+			GameObject copy = CopyPart(placement.Source, skip, layer);
+			Transform t = copy.transform;
+			t.parent = original.Bones[placement.Bone];
+			t.localRotation = placement.LocalRotation;
+			t.localPosition = placement.LocalPosition;
+			t.localScale = Vector3.one * placement.Scale;
+			if (placement.Part.Extra != null)
+			{
+				foreach (string extraName in placement.Part.Extra)
+				{
+					Transform extra;
+					if (!source.TryGetValue(extraName, out extra))
+					{
+						continue;
+					}
+					GameObject extraCopy = CopyPart(extra, skip, layer);
+					Transform e = extraCopy.transform;
+					e.parent = t;
+					Vector3 position, scale;
+					Quaternion rotation;
+					ExtraLocalTransform(placement.Source, extra, out position, out rotation, out scale);
+					e.localPosition = position;
+					e.localRotation = rotation;
+					e.localScale = scale;
+				}
+			}
+			rigid.Parts.Add(copy);
+		}
+		rigid.CollectRenderers();
+
+		// Hide the player's own mesh but keep its renderer (see PlayerRigidSkin)
+		if (s_EmptyMesh == null)
+		{
+			s_EmptyMesh = new Mesh();
+			s_EmptyMesh.name = "EmptySkin";
+		}
+		renderer.sharedMesh = s_EmptyMesh;
+		renderer.bones = new Transform[0];
+		renderer.rootBone = original.RootBone;
+		renderer.localBounds = original.LocalBounds;
+		renderer.sharedMaterials = original.Materials;
+		player.DiffuseMaterial = original.DiffuseMaterial;
+		return true;
+	}
+
+	// A point in the boss prefab: a transform's position, or "#" for the centre of 'self's mesh
+	private static bool SourcePoint(Dictionary<string, Transform> source, string name, Transform self, out Vector3 point)
+	{
+		point = Vector3.zero;
+		if (name == "#")
+		{
+			MeshFilter filter = self.GetComponent<MeshFilter>();
+			if (filter == null || filter.sharedMesh == null)
+			{
+				return false;
+			}
+			point = self.TransformPoint(filter.sharedMesh.bounds.center);
+			return true;
+		}
+		Transform t;
+		if (!source.TryGetValue(name, out t))
+		{
+			return false;
+		}
+		point = t.position;
+		return true;
+	}
+
+	// A bone's position in the player's mesh space in the bind pose
+	private static bool BindPoint(Dictionary<string, int> boneIndex, Matrix4x4[] bindPoses, string name, out Vector3 point)
+	{
+		point = Vector3.zero;
+		int index;
+		if (!boneIndex.TryGetValue(name, out index))
+		{
+			return false;
+		}
+		point = bindPoses[index].inverse.GetColumn(3);
+		return true;
+	}
+
+	private static Quaternion MatrixRotation(Matrix4x4 m)
+	{
+		return Quaternion.LookRotation(((Vector3)m.GetColumn(2)).normalized, ((Vector3)m.GetColumn(1)).normalized);
+	}
+
+	// A frame whose Z is 'axis', twisted so its Y leans toward the character's facing (or up, when
+	// the axis points almost straight forward)
+	private static Quaternion AxisFrame(Vector3 axis, Vector3 forward, Vector3 up)
+	{
+		Vector3 lean = forward - Vector3.Dot(forward, axis) * axis;
+		if (lean.sqrMagnitude < 0.01f)
+		{
+			lean = up - Vector3.Dot(up, axis) * axis;
+		}
+		return Quaternion.LookRotation(axis, lean.normalized);
+	}
+
+	// A plain copy of a boss part (mesh, materials and children; no scripts, colliders or effects)
+	private static GameObject CopyPart(Transform source, HashSet<string> skip, int layer)
+	{
+		GameObject copy = new GameObject(RigidPartPrefix + source.name);
+		copy.layer = layer;
+		MeshFilter filter = source.GetComponent<MeshFilter>();
+		MeshRenderer meshRenderer = source.GetComponent<MeshRenderer>();
+		if (filter != null && filter.sharedMesh != null && meshRenderer != null)
+		{
+			copy.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+			MeshRenderer r = copy.AddComponent<MeshRenderer>();
+			r.sharedMaterials = meshRenderer.sharedMaterials;
+			r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+			r.receiveShadows = false;
+			r.enabled = meshRenderer.enabled;
+		}
+		foreach (Transform child in source)
+		{
+			if (!CopyChild(child.name, skip))
+			{
+				continue;
+			}
+			GameObject childCopy = CopyPart(child, skip, layer);
+			Transform c = childCopy.transform;
+			c.parent = copy.transform;
+			c.localPosition = child.localPosition;
+			c.localRotation = child.localRotation;
+			c.localScale = child.localScale;
+		}
+		return copy;
+	}
+
+	private static bool IsRigidSkip(string name)
+	{
+		for (int i = 0; i < s_RigidSkip.Length; i++)
+		{
+			if (name.StartsWith(s_RigidSkip[i]))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Adds 'boneName' under the player's 'parentName' bone, in the rest pose the mesh was bound with

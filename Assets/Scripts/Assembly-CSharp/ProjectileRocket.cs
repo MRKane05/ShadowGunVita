@@ -15,6 +15,23 @@ public class ProjectileRocket : Projectile
 
 	public ParticleSystem m_Trail;
 
+	// Cluster fire mode (player rocket launcher, mode 1). On impact the main blast deals
+	// m_ClusterMainShare of the rocket's damage and m_ClusterBomblets impact grenades share the
+	// rest equally, so the total is always exactly the standard rocket damage.
+	public const int ModeCluster = 1;
+
+	public int m_ClusterBomblets = 5;
+
+	[Range(0f, 1f)]
+	public float m_ClusterMainShare = 0.25f;
+
+	public float m_ClusterBombletSpeed = 7f;
+
+	// How far the bomblets spread sideways compared with upwards (0 = straight back up the flight path).
+	public float m_ClusterSpread = 0.8f;
+
+	private bool m_Cluster;
+
 	public override void ProjectileInit(Vector3 pos, Vector3 dir, InitSettings inSettings)
 	{
 		base.Transform.position = pos;
@@ -23,6 +40,7 @@ public class ProjectileRocket : Projectile
 		Timer = 0f;
 		Hit = false;
 		base.GetComponent<Rigidbody>().detectCollisions = true;
+		m_Cluster = inSettings.Weapon == E_WeaponType.RocketLauncher && inSettings.Mode == ModeCluster && m_ClusterBomblets > 0;
 		if (!(inSettings.Agent is AgentHuman))
 		{
 			m_Target = Player.Instance.Owner;
@@ -134,11 +152,64 @@ public class ProjectileRocket : Projectile
 
 	internal void SpawnExplosion()
 	{
+		float mainDamage = m_Cluster ? base.Damage * m_ClusterMainShare : base.Damage;
 		if (m_Explosion != null)
 		{
 			Explosion explosion = Mission.Instance.ExplosionCache.Get(m_Explosion, base.transform.position + m_ExplosionOffset, base.transform.rotation);
 			explosion.causer = base.Agent;
-			explosion.damage = base.Damage;
+			explosion.damage = mainDamage;
+		}
+		if (m_Cluster)
+		{
+			m_Cluster = false;
+			SpawnClusterBomblets(base.Damage - mainDamage);
+		}
+	}
+
+	private void SpawnClusterBomblets(float totalDamage)
+	{
+		if (ProjectileManager.Instance == null)
+		{
+			return;
+		}
+		// Stop the spent rocket body from catching its own bomblets (ProjectileDeinit turns this back on).
+		base.GetComponent<Rigidbody>().detectCollisions = false;
+
+		Vector3 back = -base.Transform.forward;
+		// Start slightly back along the flight path and above the impact, so the bomblets are not
+		// spawned inside the wall or floor the rocket hit.
+		Vector3 origin = base.Transform.position + back * 0.6f + Vector3.up * 0.4f;
+		Vector3 side = Vector3.Cross(Vector3.up, back);
+		if (side.sqrMagnitude < 0.001f)
+		{
+			side = base.Transform.right;
+		}
+		side.Normalize();
+		Vector3 up = Vector3.Cross(back, side).normalized;
+		if (up.y < 0f)
+		{
+			up = -up;
+		}
+
+		int count = m_ClusterBomblets;
+		float startAngle = UnityEngine.Random.Range(0f, 360f);
+		for (int i = 0; i < count; i++)
+		{
+			// Fan the bomblets evenly in a ring around the flight path, bias them upwards so they
+			// arc out before landing, and jitter each one a little.
+			float angle = (startAngle + 360f * i / count + UnityEngine.Random.Range(-15f, 15f)) * Mathf.Deg2Rad;
+			Vector3 ring = side * Mathf.Cos(angle) + up * Mathf.Sin(angle);
+			Vector3 dir = (back + Vector3.up * 0.9f + ring * m_ClusterSpread).normalized;
+
+			InitSettings bomblet = new InitSettings();
+			bomblet.Damage = totalDamage / count;
+			bomblet.Impuls = Settings.Impuls / count;
+			bomblet.Speed = m_ClusterBombletSpeed * UnityEngine.Random.Range(0.8f, 1.2f);
+			bomblet.Agent = Settings.Agent;
+			bomblet.Weapon = E_WeaponType.RocketLauncher;
+			bomblet.IgnoreTransform = null;
+			bomblet.Mode = ProjectileGrenade.ModeImpact;
+			ProjectileManager.Instance.SpawnProjectile(E_ProjectileType.Grenade, origin, dir, bomblet);
 		}
 	}
 

@@ -25314,6 +25314,7 @@ Transform:
   - {fileID: 1377}
   - {fileID: 1231}
   - {fileID: 3601}
+  - {fileID: 3680}
   m_Father: {fileID: 1609}
   m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -68897,15 +68898,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 2100000, guid: 8e7b98eb4c48184488d66ff83828a52b, type: 2}
   m_FocusID: -1
-  m_InTexPos: {x: 0.81933594, y: 0.2685547}
-  m_InTexSize: {x: 0.17871094, y: 0.052734375}
+  m_InTexPos: {x: 0.59277344, y: 0.50390625}
+  m_InTexSize: {x: 0.15625, y: 0.055664062}
   m_GuiWidgetLayer: 2
   m_InitProxyFlag: 0
   m_VisibleOnLayoutShow: 1
   m_FadeAlpha: 1
-  m_Color: {r: 1, g: 0.55, b: 0.15, a: 1}
-  m_Width: 219
-  m_Height: 64
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Width: 206
+  m_Height: 73
 --- !u!4 &3643
 Transform:
   m_ObjectHideFlags: 0
@@ -69576,12 +69577,99 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 2100000, guid: 8e7b98eb4c48184488d66ff83828a52b, type: 2}
   m_FocusID: -1
-  m_InTexPos: {x: 0.82128906, y: 0.26757812}
-  m_InTexSize: {x: 0.17675781, y: 0.052734375}
+  m_InTexPos: {x: 0.59277344, y: 0.50390625}
+  m_InTexSize: {x: 0.15625, y: 0.055664062}
   m_GuiWidgetLayer: 2
   m_InitProxyFlag: 0
   m_VisibleOnLayoutShow: 1
   m_FadeAlpha: 1
-  m_Color: {r: 1, g: 0.55, b: 0.15, a: 1}
-  m_Width: 181
-  m_Height: 54
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Width: 170
+  m_Height: 60
+--- !u!4 &3680
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInternal: {fileID: 0}
+  m_GameObject: {fileID: 3679}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 1571.5636, y: 180.325, z: -10}
+  m_LocalScale: {x: 0.475, y: 0.475, z: 0.475}
+  m_Children: []
+  m_Father: {fileID: 1612}
+  m_RootOrder: 0
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &3679
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInternal: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3680}
+  - component: {fileID: 3681}
+  - component: {fileID: 3682}
+  m_Layer: 0
+  m_Name: FireMode_Label
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3680
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInternal: {fileID: 0}
+  m_GameObject: {fileID: 3679}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 1571.5636, y: 180.325, z: -10}
+  m_LocalScale: {x: 0.475, y: 0.475, z: 0.475}
+  m_Children: []
+  m_Father: {fileID: 1612}
+  m_RootOrder: 0
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3681
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInternal: {fileID: 0}
+  m_GameObject: {fileID: 3679}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd97fa44407f59992f17262f31dbf9a8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_TextID: 0
+  m_Text: STANDARD
+
+
+    GAME LOADED'
+  m_TextDyn: STANDARD
+  m_Font: {fileID: 2953}
+  m_AnchorPoint: 4
+  m_Alignment: 0
+  m_LineSpace2: 0
+  m_UseFontExGen: 0
+--- !u!114 &3682
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInternal: {fileID: 0}
+  m_GameObject: {fileID: 3679}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fd9b2485245c5a9a8154e3213b65b56, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Material: {fileID: 2100000, guid: 813a18e97781a924192bc7cc7d0139a1, type: 2}
+  m_FocusID: -1
+  m_InTexPos: {x: 0.40039062, y: 0.40039062}
+  m_InTexSize: {x: 0.19921875, y: 0.19921875}
+  m_GuiWidgetLayer: 1
+  m_InitProxyFlag: 0
+  m_VisibleOnLayoutShow: 0
+  m_FadeAlpha: 1
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Width: 424.00095
+  m_Height: 219.00293

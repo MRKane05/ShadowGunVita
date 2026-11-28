@@ -94,7 +94,7 @@ public class PlayerControlsGamepad
 	{
 		get
 		{
-			return 3.5f * GuiOptions.sensitivity;
+			return 3.5f * GuiOptions.sensitivity * (((bool)GameCamera.Instance) ? GameCamera.Instance.ZoomSensitivityScale : 1f);
 		}
 	}
 
@@ -102,7 +102,7 @@ public class PlayerControlsGamepad
 	{
 		get
 		{
-			return 2.4f * GuiOptions.sensitivity;
+			return 2.4f * GuiOptions.sensitivity * (((bool)GameCamera.Instance) ? GameCamera.Instance.ZoomSensitivityScale : 1f);
 		}
 	}
 
@@ -343,6 +343,11 @@ public class PlayerControlsGamepad
 			{
 				GuiHUD.Instance.SwitchToIngameMenu();
 			}
+		}
+		// Fire mode: Triangle on the Vita (otherwise unused in game), T on a keyboard
+		if (Input.GetKeyDown(VitaInput.BTN_TRIANGLE) || Input.GetKeyDown("t"))
+		{
+			Player.Instance.CycleFireMode();
 		}
 		if (ButtonDown(E_Input.PrevWeapon) || Input.GetKeyDown(KeyCode.Plus) || Input.GetKeyDown("q"))
 		{

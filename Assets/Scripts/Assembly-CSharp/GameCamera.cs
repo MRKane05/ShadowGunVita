@@ -40,6 +40,13 @@ public class GameCamera : MonoBehaviour
 
 	private float DesiredFov;
 
+	// FOV asked for by the game (cover aiming, cutscenes). The weapon zoom below is layered on top.
+	private float m_GameFov;
+
+	// FOV held by a weapon fire mode (SMG sniper); 0 = none. While set, the camera never goes wider
+	// than this, so cover aiming and leaving cover don't drop the zoom.
+	private float m_WeaponZoomFov;
+
 	private Collider IgnoredCollider;
 
 	private float m_LoopShakingIntensity;
@@ -68,6 +75,7 @@ public class GameCamera : MonoBehaviour
 			Camera.fieldOfView = 55f;
 		}
 		DesiredFov = (DefaultFOV = Camera.fieldOfView);
+		m_GameFov = DefaultFOV;
 	}
 
 	private void Start()
@@ -207,8 +215,9 @@ public class GameCamera : MonoBehaviour
 
 	public void Reset()
 	{
-		Camera.fieldOfView = DefaultFOV;
-		DesiredFov = DefaultFOV;
+		m_GameFov = DefaultFOV;
+		UpdateDesiredFov();
+		Camera.fieldOfView = DesiredFov;
 		foreach (AnimationState item in Animation)
 		{
 			item.enabled = false;
@@ -223,10 +232,39 @@ public class GameCamera : MonoBehaviour
 		CameraTransform.LookAt(lookAt);
 	}
 
+	// Look sensitivity multiplier while zoomed (e.g. SMG sniper mode): 1 at the normal view, smaller
+	// as the field of view narrows, so aiming doesn't become twitchy
+	public float ZoomSensitivityScale
+	{
+		get
+		{
+			if (Camera == null || DefaultFOV <= 0f)
+			{
+				return 1f;
+			}
+			return Mathf.Clamp(Camera.fieldOfView / DefaultFOV, 0.2f, 1f);
+		}
+	}
+
 	public void SetFov(float fov, float speed)
 	{
-		DesiredFov = fov;
+		m_GameFov = fov;
 		ChangeFOVSpeed = speed;
+		UpdateDesiredFov();
+	}
+
+	// Weapon fire-mode zoom (0 clears it). Kept separate from SetFov so the game's own FOV changes
+	// can't cancel it.
+	public void SetWeaponZoom(float fov, float speed)
+	{
+		m_WeaponZoomFov = fov;
+		ChangeFOVSpeed = speed;
+		UpdateDesiredFov();
+	}
+
+	private void UpdateDesiredFov()
+	{
+		DesiredFov = (m_WeaponZoomFov > 0f) ? Mathf.Min(m_GameFov, m_WeaponZoomFov) : m_GameFov;
 	}
 
 	public void SetDefaultFov(float speed)

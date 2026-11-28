@@ -208,8 +208,8 @@ public class GuiMainMenu : MonoBehaviour
 
 	// Player skins screen, opened by the SKINS button on the Extras screen (Skins_Button, added in
 	// MainMenuBackground.unity opposite Back). It reuses the mobile release's "More Games" screen
-	// (MainSale), with an Extras-style frame and card buttons (Skin01_Button..Skin07_Button) added.
-	private const int maxSkinButtons = 7;
+	// (MainSale), with an Extras-style frame and card buttons (Skin01_Button..Skin08_Button) added.
+	private const int maxSkinButtons = 8;
 
 	private GUIBase_Layout m_LayoutSkins;
 

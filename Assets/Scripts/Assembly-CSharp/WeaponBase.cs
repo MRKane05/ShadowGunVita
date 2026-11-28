@@ -39,6 +39,9 @@ public abstract class WeaponBase : MonoBehaviour
 
 	public GameObject Muzzle;
 
+	// Sound played when the player changes this weapon's fire mode (assign per weapon prefab)
+	public AudioClip SoundModeSwitch;
+
 	public ParticleSystem Shells;
 
 	protected AgentHuman Owner;
@@ -66,6 +69,169 @@ public abstract class WeaponBase : MonoBehaviour
 	protected Projectile.InitSettings InitProjSettings;
 
 	private float Busy;
+
+	// ---- Fire modes ---------------------------------------------------------------------------
+	// Player weapons can have several fire modes, cycled with Triangle (T in the editor) through
+	// ComponentPlayer.CycleFireMode. Each mode scales the weapon's own stats per shot, and mode 0 is
+	// the weapon's original behaviour. Modes are set in each weapon's Awake with SetFireModes.
+	[Serializable]
+	public class FireMode
+	{
+		public string Name;
+
+		public float FireTimeMul = 1f;
+
+		public float DamageMul = 1f;
+
+		public float DispersionMul = 1f;
+
+		public float ProjectileCountMul = 1f; // shotgun pellets per shot
+
+		public int AmmoPerShot = 1;
+
+		public float ZoomFov; // camera field of view while this mode is active; 0 = no zoom
+
+		public int ProjectileMode; // passed to the projectile (Projectile.InitSettings.Mode)
+
+		public int ShotsPerAmmo = 1; // >1: one ammo every this many shots (beam ticks)
+
+		// Damage falloff with distance travelled (0 end = none): full damage up to FalloffStart,
+		// easing down to FalloffMinMul x damage at FalloffEnd and beyond. Bullet projectiles only.
+		public float FalloffStart;
+
+		public float FalloffEnd;
+
+		public float FalloffMinMul = 1f;
+
+		// Continuous hitscan beam instead of projectiles (plasma LIGHTNING); handled by the weapon.
+		public bool Beam;
+
+		public float BeamRange = 22f;
+
+		public FireMode(string name)
+		{
+			Name = name;
+		}
+	}
+
+	private const float ZoomSpeed = 100f; // field-of-view degrees per second
+
+	private int m_ShotCounter;
+
+	protected FireMode[] FireModes;
+
+	// One projectile settings object per mode, so changing mode never alters shots already in flight
+	private Projectile.InitSettings[] m_ModeProjSettings;
+
+	public int FireModeIndex { get; private set; }
+
+	public bool HasFireModes
+	{
+		get
+		{
+			return FireModes != null && FireModes.Length > 1;
+		}
+	}
+
+	public FireMode CurrentFireMode
+	{
+		get
+		{
+			return (FireModes == null || FireModes.Length == 0) ? null : FireModes[FireModeIndex];
+		}
+	}
+
+	public string FireModeName
+	{
+		get
+		{
+			FireMode mode = CurrentFireMode;
+			return (mode == null) ? string.Empty : mode.Name;
+		}
+	}
+
+	protected void SetFireModes(params FireMode[] modes)
+	{
+		FireModes = modes;
+		FireModeIndex = 0;
+		m_ModeProjSettings = null;
+	}
+
+	// Switches to the next fire mode. Returns false if the weapon has only one.
+	public bool NextFireMode()
+	{
+		if (!HasFireModes)
+		{
+			return false;
+		}
+		FireModeIndex = (FireModeIndex + 1) % FireModes.Length;
+		if ((bool)Owner && (bool)SoundModeSwitch)
+		{
+			Owner.SoundPlay(SoundModeSwitch);
+		}
+		ApplyZoom(true);
+		return true;
+	}
+
+	// Zooms the game camera for modes with ZoomFov (while the weapon is in the player's hands), and
+	// puts it back when the mode or weapon changes
+	protected void ApplyZoom(bool inHands)
+	{
+		if (!Owner || !Owner.IsPlayer || GameCamera.Instance == null)
+		{
+			return;
+		}
+		FireMode mode = CurrentFireMode;
+		// Held in GameCamera separately from the game's own FOV changes, so taking a shot from
+		// cover (which zooms in and back out) keeps the sniper zoom.
+		GameCamera.Instance.SetWeaponZoom((inHands && mode != null && mode.ZoomFov > 0f) ? mode.ZoomFov : 0f, ZoomSpeed);
+	}
+
+	protected float ModeFireTime
+	{
+		get
+		{
+			FireMode mode = CurrentFireMode;
+			return (mode == null) ? FireTime : (FireTime * mode.FireTimeMul);
+		}
+	}
+
+	protected float ModeDispersion
+	{
+		get
+		{
+			FireMode mode = CurrentFireMode;
+			return (mode == null) ? Dispersion : (Dispersion * mode.DispersionMul);
+		}
+	}
+
+	protected Projectile.InitSettings CurrentProjSettings
+	{
+		get
+		{
+			FireMode mode = CurrentFireMode;
+			if (mode == null)
+			{
+				return InitProjSettings;
+			}
+			if (m_ModeProjSettings == null)
+			{
+				m_ModeProjSettings = new Projectile.InitSettings[FireModes.Length];
+			}
+			Projectile.InitSettings settings = m_ModeProjSettings[FireModeIndex];
+			if (settings == null)
+			{
+				settings = new Projectile.InitSettings(InitProjSettings);
+				settings.Damage = InitProjSettings.Damage * mode.DamageMul;
+				settings.Mode = mode.ProjectileMode;
+				settings.FalloffStart = mode.FalloffStart;
+				settings.FalloffEnd = mode.FalloffEnd;
+				settings.FalloffMinMul = mode.FalloffMinMul;
+				m_ModeProjSettings[FireModeIndex] = settings;
+			}
+			return settings;
+		}
+	}
 
 	public E_WeaponType WeaponType { get; private set; }
 
@@ -191,10 +357,24 @@ public abstract class WeaponBase : MonoBehaviour
 		TimeArm = Owner.AnimSet.GetWeaponAnimTime(WeaponType, E_WeaponAction.Arm);
 		TimeDisarm = Owner.AnimSet.GetWeaponAnimTime(WeaponType, E_WeaponAction.Disarm);
 		ShowWeapon(true);
+		ApplyZoom(true);
+		if (Owner.IsPlayer && (bool)GuiHUD.Instance)
+		{
+			// Show the mode of the weapon just switched to; weapons with a single mode clear the label
+			if (HasFireModes)
+			{
+				GuiHUD.Instance.ShowFireMode(FireModeName);
+			}
+			else
+			{
+				GuiHUD.Instance.HideFireMode();
+			}
+		}
 	}
 
 	public virtual void UnlinkFromOwner()
 	{
+		ApplyZoom(false);
 		Owner = null;
 		Transform.parent = null;
 		Transform.localPosition = Vector3.zero;
@@ -219,8 +399,28 @@ public abstract class WeaponBase : MonoBehaviour
 			{
 				Shells.Emit(1);
 			}
-			DecreaseAmmo();
-			SetBusy(FireTime);
+			int ammoCost = (CurrentFireMode == null) ? 1 : CurrentFireMode.AmmoPerShot;
+			if (CurrentFireMode != null && CurrentFireMode.ShotsPerAmmo > 1)
+			{
+				m_ShotCounter++;
+				if (m_ShotCounter < CurrentFireMode.ShotsPerAmmo)
+				{
+					ammoCost = 0;
+				}
+				else
+				{
+					m_ShotCounter = 0;
+				}
+			}
+			for (int i = 0; i < ammoCost; i++)
+			{
+				DecreaseAmmo();
+				if (ClipAmmo <= 0)
+				{
+					break;
+				}
+			}
+			SetBusy(ModeFireTime);
 			if (Mission.Instance.CurrentGameZone != null && Owner.IsPlayer)
 			{
 				Mission.Instance.CurrentGameZone.SendFactToEnemies(Owner, Owner, E_EventTypes.EnemyFire, 30f, 10f, false);
@@ -230,11 +430,13 @@ public abstract class WeaponBase : MonoBehaviour
 
 	protected virtual void SpawnProjectile(Vector3 direction)
 	{
-		float num = (Owner.IsPlayer ? ((!Owner.IsInCover) ? Dispersion : (Dispersion * 0.5f)) : ((Game.Instance.GameDifficulty != E_GameDifficulty.Hard) ? Dispersion : (Dispersion * 0.5f)));
+		float dispersion = ModeDispersion;
+		float num = (Owner.IsPlayer ? ((!Owner.IsInCover) ? dispersion : (dispersion * 0.5f)) : ((Game.Instance.GameDifficulty != E_GameDifficulty.Hard) ? dispersion : (dispersion * 0.5f)));
 		Temp.SetLookRotation(direction);
 		Temp.eulerAngles = new Vector3(Temp.eulerAngles.x + Random.Range(0f - num, num), Temp.eulerAngles.y + Random.Range(0f - num, num), 0f);
-		InitProjSettings.Agent = Owner;
-		ProjectileManager.Instance.SpawnProjectile(ProjectileType, TransformShot.position, Temp * Vector3.forward, InitProjSettings);
+		Projectile.InitSettings settings = CurrentProjSettings;
+		settings.Agent = Owner;
+		ProjectileManager.Instance.SpawnProjectile(ProjectileType, TransformShot.position, Temp * Vector3.forward, settings);
 	}
 
 	protected virtual void PlaySoundFire()

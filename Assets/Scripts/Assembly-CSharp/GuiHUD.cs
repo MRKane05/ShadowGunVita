@@ -118,6 +118,18 @@ public class GuiHUD : MonoBehaviour
 
 	private int m_GuiSelectedWeaponIndex;
 
+	// Fire mode name under the weapon icon (FireMode_Label in HUD_Layout): fades in when the mode
+	// changes, fades out after FireModeShowTime seconds
+	private const float FireModeShowTime = 5f;
+
+	private const float FireModeFadeTime = 0.5f;
+
+	private GUIBase_Label m_FireModeLabel;
+
+	private Vector3 m_FireModeLabelOffset;
+
+	private float m_FireModeShownAt = -1f;
+
 	public bool Initialised;
 
 	private static GUIBase_Pivot m_PivotMain;
@@ -422,6 +434,14 @@ public class GuiHUD : MonoBehaviour
 				m_OrigSelectWeaponPos[j] = m_SelectWeapon[j].transform.position;
 				m_Ammo[j].m_SelectionAll = GetChildNumber(m_SelectWeapon[j], s_AmmoSelection);
 			}
+		}
+		GUIBase_Widget fireModeWidget = m_LayoutMain.GetWidget("FireMode_Label", false);
+		if ((bool)fireModeWidget)
+		{
+			m_FireModeLabel = fireModeWidget.GetComponent<GUIBase_Label>();
+			// Keep its place relative to the weapon icon, which can be moved by the controls layout
+			m_FireModeLabelOffset = fireModeWidget.transform.position - m_WeaponButton[0].transform.position;
+			fireModeWidget.Show(false, true);
 		}
 		m_DPad = PrepareSprite(m_LayoutMain, s_DPadName);
 		m_DPadjoy = PrepareSprite(m_LayoutMain, s_DPadjoyName);
@@ -815,6 +835,50 @@ public class GuiHUD : MonoBehaviour
 		}
 	}
 
+	public void ShowFireMode(string modeName)
+	{
+		if (m_FireModeLabel == null || string.IsNullOrEmpty(modeName))
+		{
+			return;
+		}
+		m_FireModeLabel.SetNewText(modeName);
+		m_FireModeLabel.transform.position = m_WeaponButton[m_GuiSelectedWeaponIndex].transform.position + m_FireModeLabelOffset;
+		GUIBase_Widget widget = m_FireModeLabel.Widget;
+		widget.m_FadeAlpha = 1f;
+		widget.Show(!IsHidden, true);
+		m_FireModeShownAt = Time.time;
+	}
+
+	public void HideFireMode()
+	{
+		if (m_FireModeLabel != null && m_FireModeShownAt >= 0f)
+		{
+			m_FireModeLabel.Widget.Show(false, true);
+			m_FireModeLabel.Widget.m_FadeAlpha = 1f;
+			m_FireModeShownAt = -1f;
+		}
+	}
+
+	private void UpdateFireModeLabel()
+	{
+		if (m_FireModeShownAt < 0f || m_FireModeLabel == null)
+		{
+			return;
+		}
+		float shownFor = Time.time - m_FireModeShownAt;
+		GUIBase_Widget widget = m_FireModeLabel.Widget;
+		if (shownFor >= FireModeShowTime + FireModeFadeTime)
+		{
+			widget.Show(false, true);
+			widget.m_FadeAlpha = 1f;
+			m_FireModeShownAt = -1f;
+		}
+		else if (shownFor > FireModeShowTime)
+		{
+			widget.m_FadeAlpha = 1f - (shownFor - FireModeShowTime) / FireModeFadeTime;
+		}
+	}
+
 	public void OnCurrentWeaponChanged(E_WeaponType Weapon)
 	{
 		HideWeaponSprite();
@@ -1195,6 +1259,7 @@ public class GuiHUD : MonoBehaviour
 		{
 			return;
 		}
+		UpdateFireModeLabel();
 		if (m_MissionSuccessScreenOn)
 		{
 			MenuCtrl.Update();

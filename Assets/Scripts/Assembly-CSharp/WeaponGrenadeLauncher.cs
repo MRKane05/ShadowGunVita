@@ -7,5 +7,17 @@ public class WeaponGrenadeLauncher : WeaponBase
 	{
 		Initialize(E_WeaponType.GrenadeLauncher, E_ProjectileType.Grenade);
 		base.IsPlayerWeapon = true;
+		// Grenade behaviour per mode (ProjectileGrenade): timed fuse (red), explode on impact (yellow),
+		// stick to whatever it hits and go off shortly after (green)
+		SetFireModes(new FireMode("TIMED")
+		{
+			ProjectileMode = 0
+		}, new FireMode("IMPACT")
+		{
+			ProjectileMode = 1
+		}, new FireMode("STICKY")
+		{
+			ProjectileMode = 2
+		});
 	}
 }
