@@ -60,12 +60,29 @@ public static class PlayerSkins
 			return skin;
 		}
 
+		// ...or a skinned model (Resources path) made for the player's skeleton outside Unity (MongoMan),
+		// re-bound to the player's own bind pose by bone name; see ApplyModel
+		public string ModelResource;
+
+		// Optional prefab (Resources path) whose renderers' materials replace the model's imported
+		// materials, matched by name (so the model keeps the game's shaders)
+		public string MaterialPrefab;
+
+		public static Skin FromModel(string name, string modelResource, string materialPrefab)
+		{
+			Skin skin = new Skin();
+			skin.Name = name;
+			skin.ModelResource = modelResource;
+			skin.MaterialPrefab = materialPrefab;
+			return skin;
+		}
+
 		// true = the player's own model
 		public bool IsDefault
 		{
 			get
 			{
-				return PrefabResource == null && MeshResource == null;
+				return PrefabResource == null && MeshResource == null && ModelResource == null;
 			}
 		}
 
@@ -137,6 +154,27 @@ public static class PlayerSkins
 		}
 	}
 
+	// MongoMan as rigid parts on the player's bones. No longer in the skins list (the joints
+	// separated as the torso moved), but kept as the source for the Blender parts kit exporter.
+	public static readonly Skin MongoManRigid = Skin.FromRigid("MongoMan", "enemies/Enemy_MinibossL05", 0.03f,
+			new RigidPart("pelvis", "pelvis", "pelvis", "body", "pelvis", "stomach") { ScaleMul = 1.25f }, // carries the belly plate
+			new RigidPart("body", "stomach", "body", "head", "stomach", "neck", "Hearth", "heartglow") { ScaleMul = 1.25f },
+			new RigidPart("head", "head", "body", "head", "neck", "head") { ScaleMul = 1.2f }, // carries chin, eyes, mouth glow
+			new RigidPart("Larm", "Larm", "Larm", "Lforearm", "Larm", "Lforearm"),
+			new RigidPart("Lforearm", "Lforearm", "Lforearm", "Lhand", "Lforearm", "Lwrist"),
+			new RigidPart("Lhand", "Lwrist", "Lhand", "Lfingers", "Lwrist", "Lfingers"),
+			new RigidPart("Lfingers", "Lfingers", "Lhand", "Lfingers", "Lwrist", "Lfingers", "Lfinger"),
+			new RigidPart("Lthumb", "Lthumb", "Lhand", "Lthumb", "Lwrist", "Lthumb"),
+			new RigidPart("Rarm", "Rarm", "Rarm", "Rforearm", "Rarm", "Rforearm"),
+			new RigidPart("Rforearm", "Rforearm", "Rforearm", "Rhand", "Rforearm", "Rwrist"),
+			new RigidPart("Rhand", "Rwrist", "Rhand", "Rfingers", "Rwrist", "Rfingers"),
+			new RigidPart("Rfingers", "Rfingers", "Rhand", "Rfingers", "Rwrist", "Rfingers", "Rfinger"),
+			new RigidPart("Rthumb", "Rthumb", "Rhand", "Rthumb", "Rwrist", "Rthumb"),
+			new RigidPart("Lthigh", "Lthigh", "Lthigh", "Lcalf", "Lthigh", "Lcalf") { ScaleMul = 0.95f },
+			new RigidPart("Lcalf", "Lcalf", "Lcalf", "#", "Lcalf", "Lfoot") { ScaleMul = 0.95f },
+			new RigidPart("Rthigh", "Rthigh", "Rthigh", "Rcalf", "Rthigh", "Rcalf") { ScaleMul = 0.95f },
+			new RigidPart("Rcalf", "Rcalf", "Rcalf", "#", "Rcalf", "Rfoot") { ScaleMul = 0.95f });
+
 	// Boss weapons, hit zones and effects, left out of the MongoMan skin (prefix match)
 	private static readonly string[] s_RigidSkip = new string[] { "gun", "rocket", "grenade", "howling", "muzzle", "p_RocketSteam", "boss_dech" };
 
@@ -158,26 +196,9 @@ public static class PlayerSkins
 			"Rshoulder", "Rthigh", "Lcalf", "Lfoot", "Lforearm", "Lthumb", "Lwrist", "Lfingers", "Rcalf", "Rfoot",
 			"Rforearm", "Rthumb", "Rwrist", "Rfingers", "face_jaw"
 		}, new string[2] { "face_jaw", "head" }).WithBoneScales("head", 1.1f), // bigger head evens out her head/shoulder ratio
-		// MongoMan, the Doctor's robot form (level 5 boss), without his weapons. His torso is
-		// shorter than the player's for his limb size, so the torso parts are scaled up a little.
-		Skin.FromRigid("MongoMan", "enemies/Enemy_MinibossL05", 0.03f,
-			new RigidPart("pelvis", "pelvis", "pelvis", "body", "pelvis", "stomach") { ScaleMul = 1.25f }, // carries the belly plate
-			new RigidPart("body", "stomach", "body", "head", "stomach", "neck", "Hearth", "heartglow") { ScaleMul = 1.25f },
-			new RigidPart("head", "head", "body", "head", "neck", "head") { ScaleMul = 1.2f }, // carries chin, eyes, mouth glow
-			new RigidPart("Larm", "Larm", "Larm", "Lforearm", "Larm", "Lforearm"),
-			new RigidPart("Lforearm", "Lforearm", "Lforearm", "Lhand", "Lforearm", "Lwrist"),
-			new RigidPart("Lhand", "Lwrist", "Lhand", "Lfingers", "Lwrist", "Lfingers"),
-			new RigidPart("Lfingers", "Lfingers", "Lhand", "Lfingers", "Lwrist", "Lfingers", "Lfinger"),
-			new RigidPart("Lthumb", "Lthumb", "Lhand", "Lthumb", "Lwrist", "Lthumb"),
-			new RigidPart("Rarm", "Rarm", "Rarm", "Rforearm", "Rarm", "Rforearm"),
-			new RigidPart("Rforearm", "Rforearm", "Rforearm", "Rhand", "Rforearm", "Rwrist"),
-			new RigidPart("Rhand", "Rwrist", "Rhand", "Rfingers", "Rwrist", "Rfingers"),
-			new RigidPart("Rfingers", "Rfingers", "Rhand", "Rfingers", "Rwrist", "Rfingers", "Rfinger"),
-			new RigidPart("Rthumb", "Rthumb", "Rhand", "Rthumb", "Rwrist", "Rthumb"),
-			new RigidPart("Lthigh", "Lthigh", "Lthigh", "Lcalf", "Lthigh", "Lcalf") { ScaleMul = 0.95f },
-			new RigidPart("Lcalf", "Lcalf", "Lcalf", "#", "Lcalf", "Lfoot") { ScaleMul = 0.95f },
-			new RigidPart("Rthigh", "Rthigh", "Rthigh", "Rcalf", "Rthigh", "Rcalf") { ScaleMul = 0.95f },
-			new RigidPart("Rcalf", "Rcalf", "Rcalf", "#", "Rcalf", "Rfoot") { ScaleMul = 0.95f })
+		// MongoMan, the Doctor's robot form (level 5 boss), skinned in Blender to the player's skeleton
+		// from the parts kit (Tools > Skins > Export MongoMan for Blender). Uses the boss's own materials.
+		Skin.FromModel("MongoMan", "skins/MongoMan", "enemies/Enemy_MinibossL05")
 	};
 
 	// The player's own model, captured before the first swap so it can be put back
@@ -274,6 +295,11 @@ public static class PlayerSkins
 		{
 			RestoreBoneScales(original);
 			return ApplyRigid(player, renderer, original, skin);
+		}
+		if (skin.ModelResource != null)
+		{
+			RestoreBoneScales(original);
+			return ApplyModel(player, renderer, original, skin);
 		}
 		if (skin.IsDefault)
 		{
@@ -411,6 +437,231 @@ public static class PlayerSkins
 		// Generous box around the pelvis so the character is never culled while on screen
 		localBounds = new Bounds(Vector3.zero, new Vector3(2.5f, 2.5f, 2.5f));
 		return true;
+	}
+
+	// ---- Skinned models made outside Unity ------------------------------------------------------
+	//
+	// The model only has to use the player's bone names and be bound in the player's rest pose.
+	// Its own bind poses (bone roll, axis conversion, unit scale, any overall rotation from the
+	// export) are not trusted: its rest pose is lined up with the player's from a few bone
+	// positions (pelvis, head, thighs), and the mesh is given the player's own bind poses, so it
+	// skins exactly like the player's mesh.
+
+	private static Dictionary<string, Mesh> s_ModelMeshes = new Dictionary<string, Mesh>();
+
+	private static Dictionary<string, Material[]> s_ModelMaterials = new Dictionary<string, Material[]>();
+
+	private static Dictionary<string, string[]> s_ModelBoneNames = new Dictionary<string, string[]>();
+
+	private static bool ApplyModel(AgentHuman player, SkinnedMeshRenderer renderer, OriginalModel original, Skin skin)
+	{
+		Mesh mesh;
+		Material[] materials;
+		string[] boneNames;
+		if (!s_ModelMeshes.TryGetValue(skin.Name, out mesh) || mesh == null)
+		{
+			if (!BuildModelMesh(skin, original, out mesh, out materials, out boneNames))
+			{
+				return false;
+			}
+			s_ModelMeshes[skin.Name] = mesh;
+			s_ModelMaterials[skin.Name] = materials;
+			s_ModelBoneNames[skin.Name] = boneNames;
+		}
+		materials = s_ModelMaterials[skin.Name];
+		boneNames = s_ModelBoneNames[skin.Name];
+
+		Dictionary<string, Transform> playerBones = new Dictionary<string, Transform>();
+		foreach (Transform bone in original.Bones)
+		{
+			if (bone != null && !playerBones.ContainsKey(bone.name))
+			{
+				playerBones.Add(bone.name, bone);
+			}
+		}
+		Transform[] bones = new Transform[boneNames.Length];
+		for (int i = 0; i < boneNames.Length; i++)
+		{
+			playerBones.TryGetValue(boneNames[i], out bones[i]);
+		}
+
+		renderer.sharedMesh = mesh;
+		renderer.bones = bones;
+		renderer.rootBone = original.RootBone;
+		renderer.localBounds = new Bounds(Vector3.zero, new Vector3(2.5f, 2.5f, 2.5f));
+		renderer.sharedMaterials = materials;
+		player.DiffuseMaterial = materials[0];
+		return true;
+	}
+
+	private static bool BuildModelMesh(Skin skin, OriginalModel original, out Mesh mesh, out Material[] materials, out string[] boneNames)
+	{
+		mesh = null;
+		materials = null;
+		boneNames = null;
+		GameObject model = Resources.Load(skin.ModelResource, typeof(GameObject)) as GameObject;
+		SkinnedMeshRenderer source = (model != null) ? model.GetComponentInChildren<SkinnedMeshRenderer>(true) : null;
+		if (source == null || source.sharedMesh == null)
+		{
+			Debug.LogWarning("[PlayerSkin] " + skin.Name + ": can't load a skinned mesh from Resources/" + skin.ModelResource);
+			return false;
+		}
+
+		// The player's bones and bind poses by name
+		Matrix4x4[] playerBind = original.Mesh.bindposes;
+		Dictionary<string, int> playerIndex = new Dictionary<string, int>();
+		for (int i = 0; i < original.Bones.Length && i < playerBind.Length; i++)
+		{
+			if (original.Bones[i] != null && !playerIndex.ContainsKey(original.Bones[i].name))
+			{
+				playerIndex.Add(original.Bones[i].name, i);
+			}
+		}
+
+		// The model's bones, which must all exist in the player
+		Transform[] sourceBones = source.bones;
+		Matrix4x4[] sourceBind = source.sharedMesh.bindposes;
+		boneNames = new string[sourceBones.Length];
+		Dictionary<string, int> sourceIndex = new Dictionary<string, int>();
+		for (int i = 0; i < sourceBones.Length; i++)
+		{
+			if (sourceBones[i] == null || !playerIndex.ContainsKey(sourceBones[i].name))
+			{
+				Debug.LogWarning("[PlayerSkin] " + skin.Name + ": bone " + ((sourceBones[i] != null) ? sourceBones[i].name : "(missing)") + " isn't one of the player's bones");
+				return false;
+			}
+			boneNames[i] = sourceBones[i].name;
+			sourceIndex[boneNames[i]] = i;
+		}
+
+		// Line up the model's rest pose with the player's
+		Matrix4x4 modelToPlayer;
+		if (!FitRestPose(skin, sourceIndex, sourceBind, playerIndex, playerBind, out modelToPlayer))
+		{
+			return false;
+		}
+
+		// A copy of the mesh carrying the player's bind poses (in the model's bone order), moved
+		// into the player's mesh space by modelToPlayer
+		mesh = Object.Instantiate(source.sharedMesh);
+		mesh.name = source.sharedMesh.name + "_PlayerBind";
+		Matrix4x4[] bind = new Matrix4x4[boneNames.Length];
+		for (int i = 0; i < boneNames.Length; i++)
+		{
+			bind[i] = playerBind[playerIndex[boneNames[i]]] * modelToPlayer;
+		}
+		mesh.bindposes = bind;
+
+		materials = ModelMaterials(skin, source.sharedMaterials);
+		return true;
+	}
+
+	// The transform (rotation, uniform scale, offset) taking the model's rest pose onto the
+	// player's: from the pelvis, the head and the thighs. Logs how far the other joints end up
+	// from the player's, as a check of the model's rest pose.
+	private static bool FitRestPose(Skin skin, Dictionary<string, int> sourceIndex, Matrix4x4[] sourceBind, Dictionary<string, int> playerIndex, Matrix4x4[] playerBind, out Matrix4x4 modelToPlayer)
+	{
+		modelToPlayer = Matrix4x4.identity;
+		string[] keys = new string[4] { "pelvis", "head", "Lthigh", "Rthigh" };
+		Vector3[] a = new Vector3[4];
+		Vector3[] b = new Vector3[4];
+		for (int i = 0; i < keys.Length; i++)
+		{
+			if (!sourceIndex.ContainsKey(keys[i]) || !playerIndex.ContainsKey(keys[i]))
+			{
+				Debug.LogWarning("[PlayerSkin] " + skin.Name + ": the model needs a " + keys[i] + " bone to line it up");
+				return false;
+			}
+			a[i] = sourceBind[sourceIndex[keys[i]]].inverse.GetColumn(3);
+			b[i] = playerBind[playerIndex[keys[i]]].inverse.GetColumn(3);
+		}
+		Vector3 upA = a[1] - a[0];
+		Vector3 upB = b[1] - b[0];
+		Vector3 sideA = a[3] - a[2];
+		Vector3 sideB = b[3] - b[2];
+		if (upA.sqrMagnitude < 1e-8f || sideA.sqrMagnitude < 1e-8f)
+		{
+			Debug.LogWarning("[PlayerSkin] " + skin.Name + ": the model's pelvis, head and thighs are on top of each other");
+			return false;
+		}
+		Quaternion frameA = Quaternion.LookRotation(Vector3.Cross(sideA, upA).normalized, upA.normalized);
+		Quaternion frameB = Quaternion.LookRotation(Vector3.Cross(sideB, upB).normalized, upB.normalized);
+		Quaternion rotation = frameB * Quaternion.Inverse(frameA);
+		float scale = upB.magnitude / upA.magnitude;
+		Vector3 offset = b[0] - rotation * (a[0] * scale);
+		modelToPlayer = Matrix4x4.TRS(offset, rotation, Vector3.one * scale);
+
+		float worst = 0f;
+		string worstBone = "";
+		foreach (KeyValuePair<string, int> bone in sourceIndex)
+		{
+			Vector3 p = modelToPlayer.MultiplyPoint3x4(sourceBind[bone.Value].inverse.GetColumn(3));
+			Vector3 q = playerBind[playerIndex[bone.Key]].inverse.GetColumn(3);
+			float d = Vector3.Distance(p, q);
+			if (d > worst)
+			{
+				worst = d;
+				worstBone = bone.Key;
+			}
+		}
+		if (worst > 0.03f)
+		{
+			Debug.LogWarning("[PlayerSkin] " + skin.Name + ": the model's rest pose differs from the player's by up to " + worst.ToString("0.000") + " m (" + worstBone + "); parts near that bone may sit off");
+		}
+		return true;
+	}
+
+	// The model's materials, swapped for the material prefab's materials of the same name where
+	// there is one (Unity names imported materials after the Blender ones, which came from the OBJ)
+	private static Material[] ModelMaterials(Skin skin, Material[] imported)
+	{
+		Material[] result = (Material[])imported.Clone();
+		if (skin.MaterialPrefab == null)
+		{
+			return result;
+		}
+		GameObject prefab = Resources.Load(skin.MaterialPrefab, typeof(GameObject)) as GameObject;
+		if (prefab == null)
+		{
+			return result;
+		}
+		Dictionary<string, Material> byName = new Dictionary<string, Material>();
+		foreach (Renderer r in prefab.GetComponentsInChildren<Renderer>(true))
+		{
+			foreach (Material m in r.sharedMaterials)
+			{
+				// Spaces became underscores on the way through the OBJ ("m_terc 1" -> "m_terc_1")
+				string key = (m != null) ? m.name.Replace(' ', '_') : null;
+				if (key != null && !byName.ContainsKey(key))
+				{
+					byName.Add(key, m);
+				}
+			}
+		}
+		for (int i = 0; i < result.Length; i++)
+		{
+			if (result[i] == null)
+			{
+				continue;
+			}
+			string name = result[i].name;
+			int dot = name.IndexOf('.');
+			if (dot > 0)
+			{
+				name = name.Substring(0, dot); // "m_bossl05.001" from Blender
+			}
+			name = name.Replace(' ', '_');
+			Material match;
+			if (byName.TryGetValue(name, out match))
+			{
+				result[i] = match;
+			}
+			else
+			{
+				Debug.LogWarning("[PlayerSkin] " + skin.Name + ": no game material called " + name + ", keeping the imported one");
+			}
+		}
+		return result;
 	}
 
 	// ---- Rigid-part skins ----------------------------------------------------------------------

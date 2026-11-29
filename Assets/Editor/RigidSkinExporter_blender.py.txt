@@ -1,0 +1,186 @@
+# MongoMan skinning kit for Blender (2.79 or later), written by Tools > Skins > Export MongoMan
+# for Blender in the Shadowgun Vita project. Unity copies this file into the export folder as
+# build_armature.py.
+#
+# Use: open a new, empty Blender file, then Scripting tab > Open > build_armature.py > Run Script.
+# It loads the files next to it and sets up:
+#   PlayerRig        an armature with the player's bones, in the player's rest pose
+#   MongoMan_parts   one object per part, already bound 100% to its bone (vertex group named
+#                    after the bone + Armature modifier), so the limbs need no painting
+#   Reference        the player's own mesh in the same pose (wireframe), to check the fit
+#
+# Then, roughly:
+#   1. Pose PlayerRig to check how the parts move (Pose mode; Alt+R / Alt+G to reset).
+#   2. Join the parts into one mesh (select them all, Ctrl+J). Vertex groups are kept.
+#   3. Weight-paint the torso: blend the body over stomach / Ribs / chest, the shoulder areas to
+#      Lshoulder / Rshoulder, the neck area to neck. Optionally a little limb weight around the
+#      socket rims so the joints read as connected.
+#   4. Export FBX with PlayerRig and the mesh selected: Selected Objects, Forward -Z, Up Y,
+#      Apply Scalings "FBX All", Apply Transform on, Add Leaf Bones off, Bake Animation off.
+#
+# Keep the bone names and the hierarchy as they are. The bones' roll and tails don't matter: in
+# Unity the mesh is re-bound to the player's own bind pose by bone name.
+
+import bpy
+import json
+import os
+from mathutils import Vector
+
+# Bones whose display tail should point at this child (the others use the average of their children)
+TAIL_CHILD = {"pelvis": "stomach", "chest": "neck", "Lwrist": "Lfingers", "Rwrist": "Rfingers"}
+
+# Blender 2.79 and 2.8+ name a few things differently; these helpers cover both
+LEGACY = bpy.app.version < (2, 80, 0)
+
+
+def link_to_scene(obj):
+    if LEGACY:
+        bpy.context.scene.objects.link(obj)
+    else:
+        bpy.context.scene.collection.objects.link(obj)
+
+
+def set_active(obj):
+    if LEGACY:
+        bpy.context.scene.objects.active = obj
+        obj.select = True
+    else:
+        bpy.context.view_layer.objects.active = obj
+        obj.select_set(True)
+
+
+def deselect_all():
+    for o in bpy.context.scene.objects:
+        if LEGACY:
+            o.select = False
+        else:
+            o.select_set(False)
+
+
+def script_dir():
+    try:
+        text = bpy.context.space_data.text
+        if text is not None and text.filepath:
+            return os.path.dirname(bpy.path.abspath(text.filepath))
+    except Exception:
+        pass
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def import_obj(path):
+    before = set(bpy.data.objects)
+    if not LEGACY and hasattr(bpy.ops.wm, "obj_import"):
+        bpy.ops.wm.obj_import(filepath=path, forward_axis='NEGATIVE_Z', up_axis='Y')
+    else:
+        bpy.ops.import_scene.obj(filepath=path, axis_forward='-Z', axis_up='Y', split_mode='ON')
+    return [o for o in bpy.data.objects if o not in before]
+
+
+def move_to_collection(objects, name):
+    if LEGACY:
+        # 2.79 has no collections: group the objects instead (Ctrl+G menu / Outliner "Groups")
+        group = bpy.data.groups.get(name) or bpy.data.groups.new(name)
+        for o in objects:
+            if o.name not in group.objects:
+                group.objects.link(o)
+        return group
+    coll = bpy.data.collections.get(name) or bpy.data.collections.new(name)
+    if coll.name not in bpy.context.scene.collection.children:
+        bpy.context.scene.collection.children.link(coll)
+    for o in objects:
+        for c in list(o.users_collection):
+            c.objects.unlink(o)
+        coll.objects.link(o)
+    return coll
+
+
+def build_armature(skeleton):
+    bones = skeleton["bones"]
+    heads = {b["name"]: Vector(b["head"]) for b in bones}
+    children = {}
+    for b in bones:
+        children.setdefault(b["parent"], []).append(b["name"])
+
+    arm = bpy.data.armatures.new("PlayerRig")
+    rig = bpy.data.objects.new("PlayerRig", arm)
+    link_to_scene(rig)
+    if LEGACY:
+        rig.show_x_ray = True
+    else:
+        rig.show_in_front = True
+    deselect_all()
+    set_active(rig)
+    bpy.ops.object.mode_set(mode='EDIT')
+    for b in bones:
+        name = b["name"]
+        head = heads[name]
+        kids = children.get(name, [])
+        if name in TAIL_CHILD and TAIL_CHILD[name] in heads:
+            tail = heads[TAIL_CHILD[name]]
+        elif kids:
+            tail = sum((heads[k] for k in kids), Vector()) / len(kids)
+        elif b["parent"] in heads:
+            tail = head + (head - heads[b["parent"]]).normalized() * 0.08
+        else:
+            tail = head + Vector((0, 0, 0.1))
+        if (tail - head).length < 0.01:
+            tail = head + Vector((0, 0, 0.05))
+        eb = arm.edit_bones.new(name)
+        eb.head = head
+        eb.tail = tail
+    for b in bones:
+        if b["parent"] in arm.edit_bones:
+            eb = arm.edit_bones[b["name"]]
+            eb.parent = arm.edit_bones[b["parent"]]
+            eb.use_connect = False
+    bpy.ops.object.mode_set(mode='OBJECT')
+    return rig
+
+
+def bind_parts(parts, rig):
+    bound, missing = 0, []
+    for o in parts:
+        if o.type != 'MESH':
+            continue
+        bone = o.name.split("__")[0]
+        if bone not in rig.data.bones:
+            missing.append(o.name)
+            continue
+        group = o.vertex_groups.new(name=bone)
+        group.add(list(range(len(o.data.vertices))), 1.0, 'REPLACE')
+        modifier = o.modifiers.new("Armature", 'ARMATURE')
+        modifier.object = rig
+        world = o.matrix_world.copy()
+        o.parent = rig
+        o.matrix_world = world
+        bound += 1
+    return bound, missing
+
+
+def main():
+    folder = script_dir()
+    with open(os.path.join(folder, "skeleton.json")) as f:
+        skeleton = json.load(f)
+    if bpy.context.object is not None and bpy.context.object.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+
+    reference = import_obj(os.path.join(folder, "PlayerReference.obj"))
+    for o in reference:
+        if LEGACY:
+            o.draw_type = 'WIRE'
+        else:
+            o.display_type = 'WIRE'
+        o.hide_select = True
+    move_to_collection(reference, "Reference")
+
+    parts = import_obj(os.path.join(folder, "MongoMan_parts.obj"))
+    move_to_collection(parts, "MongoMan_parts")
+
+    rig = build_armature(skeleton)
+    bound, missing = bind_parts(parts, rig)
+    print("MongoMan kit: %d parts bound to PlayerRig" % bound)
+    if missing:
+        print("No bone for: " + ", ".join(missing))
+
+
+main()
