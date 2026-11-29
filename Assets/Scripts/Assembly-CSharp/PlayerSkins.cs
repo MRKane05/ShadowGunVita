@@ -77,6 +77,15 @@ public static class PlayerSkins
 			return skin;
 		}
 
+		// Class stats: perks and costs while this skin is worn (see SkinStats)
+		public SkinStats Stats = new SkinStats();
+
+		public Skin WithStats(SkinStats stats)
+		{
+			Stats = stats;
+			return this;
+		}
+
 		// true = the player's own model
 		public bool IsDefault
 		{
@@ -103,6 +112,82 @@ public static class PlayerSkins
 			skin.BoneNames = boneNames;
 			skin.ExtraBones = extraBones;
 			return skin;
+		}
+	}
+
+	// Each skin plays as a class: multipliers on the player's stats (1 = unchanged), weapons it
+	// always starts a level with, and the lines shown on the skins screen. Applied on every
+	// difficulty, on top of the difficulty's own changes.
+	//   Health                max health
+	//   Speed                 walk, run and cover speed
+	//   Roll                  roll distance
+	//   DamageTaken           all damage the player takes
+	//   ExplosiveDamageTaken  explosions only (on top of DamageTaken)
+	//   DamageDealt           damage of the player's shots, grenades, rockets and beams
+	//   Reload                reload time (2 = twice as long); the reload animation is sped up or
+	//                         slowed to match
+	//   Dispersion            spread of shots (higher = less accurate)
+	//   AmmoCapacity          spare ammo each weapon can hold
+	//   RegenRate             health regained per second
+	//   RegenDelay            wait after being hurt before health starts coming back
+	public class SkinStats
+	{
+		public float Health = 1f;
+
+		public float Speed = 1f;
+
+		public float Roll = 1f;
+
+		public float DamageTaken = 1f;
+
+		public float ExplosiveDamageTaken = 1f;
+
+		public float DamageDealt = 1f;
+
+		public float Reload = 1f;
+
+		public float Dispersion = 1f;
+
+		public float AmmoCapacity = 1f;
+
+		public float RegenRate = 1f;
+
+		public float RegenDelay = 1f;
+
+		public E_WeaponType[] StartWeapons = new E_WeaponType[0];
+
+		// Skins screen text: perks, costs and a line of flavour (upper case, like the rest of the menu)
+		public string Perks = "";
+
+		public string Costs = "";
+
+		public string Flavour = "";
+
+		public string Description
+		{
+			get
+			{
+				// Perks, costs and flavour on lines of their own; the skins screen word-wraps them
+				string text = Perks;
+				if (Costs.Length > 0)
+				{
+					text += "\n" + Costs;
+				}
+				if (Flavour.Length > 0)
+				{
+					text += "\n" + Flavour;
+				}
+				return text;
+			}
+		}
+	}
+
+	// The worn skin's stats (the saved choice; F8 / Select also update it)
+	public static SkinStats ActiveStats
+	{
+		get
+		{
+			return Skins[ClampIndex(GuiOptions.playerSkin)].Stats;
 		}
 	}
 
@@ -182,12 +267,44 @@ public static class PlayerSkins
 
 	public static readonly Skin[] Skins = new Skin[]
 	{
-		Skin.FromPrefab("Default", null),
-		Skin.FromPrefab("Mutant", "enemies/EnemyMutant"),
-		Skin.FromPrefab("Shielder", "enemies/EnemyShielder"),
-		Skin.FromPrefab("Elite", "enemies/EnemyElite"),
-		Skin.FromPrefab("Heavy", "enemies/EnemyHeavy"),
-		Skin.FromPrefab("Scientist", "enemies/EnemyScientist"),
+		Skin.FromPrefab("Default", null).WithStats(new SkinStats
+		{
+			Perks = "BALANCED ALL-ROUNDER",
+			Flavour = "JOHN SLADE. NO TRICKS, NO WEAKNESSES."
+		}),
+		Skin.FromPrefab("Mutant", "enemies/EnemyMutant").WithStats(new SkinStats
+		{
+			Health = 1.25f, RegenRate = 1.3f, Speed = 0.9f,
+			Perks = "+25% HEALTH, FASTER HEALING", Costs = "-10% SPEED",
+			Flavour = "BRED IN THE DOCTOR'S TANKS TO SOAK UP PUNISHMENT."
+		}),
+		Skin.FromPrefab("Shielder", "enemies/EnemyShielder").WithStats(new SkinStats
+		{
+			DamageTaken = 0.75f, Speed = 1.1f, Health = 0.75f,
+			Perks = "TAKES 25% LESS DAMAGE, +10% SPEED", Costs = "-25% HEALTH",
+			Flavour = "LIGHT ARMOUR, QUICK FEET. LETS THE PLATING DO THE WORK."
+		}),
+		Skin.FromPrefab("Elite", "enemies/EnemyElite").WithStats(new SkinStats
+		{
+			DamageDealt = 1.15f, Health = 0.85f,
+			StartWeapons = new E_WeaponType[1] { E_WeaponType.GrenadeLauncher },
+			Perks = "+15% DAMAGE, STARTS WITH GRENADE LAUNCHER", Costs = "-15% HEALTH",
+			Flavour = "THE DOCTOR'S BEST SOLDIERS. HIT HARD, NEVER HOLD BACK."
+		}),
+		Skin.FromPrefab("Heavy", "enemies/EnemyHeavy").WithStats(new SkinStats
+		{
+			Health = 1.4f, AmmoCapacity = 1.5f, Speed = 0.8f, Reload = 1.6f,
+			StartWeapons = new E_WeaponType[1] { E_WeaponType.Gatling },
+			Perks = "+40% HEALTH, +50% AMMO, STARTS WITH GATLING", Costs = "-20% SPEED, MUCH SLOWER RELOAD",
+			Flavour = "A WALKING ARSENAL. SLOW TO MOVE, SLOWER TO STOP."
+		}),
+		Skin.FromPrefab("Scientist", "enemies/EnemyScientist").WithStats(new SkinStats
+		{
+			Reload = 0.65f, RegenDelay = 0.6f, Health = 0.8f, DamageDealt = 0.9f, Dispersion = 1.25f,
+			StartWeapons = new E_WeaponType[1] { E_WeaponType.PlasmaRifle },
+			Perks = "35% FASTER RELOAD, HEALS SOONER, STARTS WITH PLASMA RIFLE", Costs = "-20% HEALTH, -10% DAMAGE, LESS ACCURATE",
+			Flavour = "KNOWS HIS WAY AROUND THE LAB BETTER THAN THE BATTLEFIELD."
+		}),
 		// Sara only exists in level_14_dlc's scene, so her mesh and material live in Resources/skins.
 		// Bone order taken from her SkinnedMeshRenderer in level_14_dlc; face_jaw is extra.
 		Skin.FromMesh("Sara", "skins/sara", "skins/sara_MAT", new string[25]
@@ -195,11 +312,22 @@ public static class PlayerSkins
 			"pelvis", "chest", "Larm", "Lshoulder", "neck", "head", "Ribs", "stomach", "Lthigh", "Rarm",
 			"Rshoulder", "Rthigh", "Lcalf", "Lfoot", "Lforearm", "Lthumb", "Lwrist", "Lfingers", "Rcalf", "Rfoot",
 			"Rforearm", "Rthumb", "Rwrist", "Rfingers", "face_jaw"
-		}, new string[2] { "face_jaw", "head" }).WithBoneScales("head", 1.1f), // bigger head evens out her head/shoulder ratio
+		}, new string[2] { "face_jaw", "head" }).WithBoneScales("head", 1.1f) // bigger head evens out her head/shoulder ratio
+		.WithStats(new SkinStats
+		{
+			Speed = 1.07f, Roll = 1.25f, RegenRate = 0.75f,
+			Perks = "+7% SPEED, LONGER ROLL", Costs = "SLOWER HEALING",
+			Flavour = "BUILT FOR SPEED, NOT FOR SELF-REPAIR."
+		}),
 		// Dr Simon's mechanical body (the level 5 boss; "MongoMan" / Enemy_MinibossL05 in the game's
 		// files), skinned in Blender to the player's skeleton from the parts kit (Tools > Skins >
 		// Export MongoMan for Blender). Uses the boss's own materials. The card shows "DR SIMON".
-		Skin.FromModel("Dr Simon", "skins/MongoMan", "enemies/Enemy_MinibossL05")
+		Skin.FromModel("Dr Simon", "skins/MongoMan", "enemies/Enemy_MinibossL05").WithStats(new SkinStats
+		{
+			Health = 1.3f, Speed = 1.1f, DamageTaken = 0.8f, ExplosiveDamageTaken = 0.5f, Reload = 1.35f, Dispersion = 1.3f,
+			Perks = "+30% HEALTH, +10% SPEED, -20% DAMAGE TAKEN, HALF FROM EXPLOSIONS", Costs = "SLOWER RELOAD, LESS ACCURATE",
+			Flavour = "DR EDGAR SIMON'S MECHANICAL BODY. A GENIUS, NOT A MARKSMAN."
+		})
 	};
 
 	// The player's own model, captured before the first swap so it can be put back

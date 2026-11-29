@@ -128,6 +128,12 @@ public class InteractionWeaponBox : InteractionObject
 		case E_WeaponType.RocketLauncher:
 			weaponMsg = GuiHUD.E_HudMessageType.E_009_NewWeaponRPG;
 			break;
+		case E_WeaponType.PlasmaRifle:
+			weaponMsg = GuiHUD.E_HudMessageType.E_013_NewWeaponPlasma;
+			break;
+		case E_WeaponType.Gatling:
+			weaponMsg = GuiHUD.E_HudMessageType.E_014_NewWeaponGatling;
+			break;
 		}
 		GuiHUD.Instance.ShowMessageTimed(weaponMsg, GuiHUD.InfoMessageTime);
 		MFGuiManager.Instance.FadeIn(1f);

@@ -606,6 +606,10 @@ public class AgentHuman : Agent, IProjectileHitReceiver
 		{
 			return;
 		}
+		if (IsPlayer)
+		{
+			damage *= PlayerSkins.ActiveStats.ExplosiveDamageTaken; // range damage comes from explosions
+		}
 		AgentHuman friend = attacker as AgentHuman;
 		if (IsFriend(friend))
 		{
@@ -644,6 +648,10 @@ public class AgentHuman : Agent, IProjectileHitReceiver
 
 	internal void TakeDamage(Agent inAttacker, float inDamage, Vector3 inImpuls, E_WeaponType inWeaponType)
 	{
+		if (IsPlayer)
+		{
+			inDamage *= PlayerSkins.ActiveStats.DamageTaken; // skin class stats
+		}
 		if (Game.Instance.GameDifficulty == E_GameDifficulty.Easy)
 		{
 			if ((bool)inAttacker && inAttacker.IsPlayer)

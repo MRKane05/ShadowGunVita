@@ -219,6 +219,24 @@ public class GuiMainMenu : MonoBehaviour
 
 	private GUIBase_Label[] m_SkinLabels = new GUIBase_Label[0];
 
+	// Bottom line of the skins screen (Hint_Label): the highlighted skin's class stats and flavour,
+	// or its original note while Back is highlighted
+	private GUIBase_Label m_SkinHintLabel;
+
+	private string m_SkinHintDefault = "";
+
+	// The hint keeps its size and wraps onto more lines, growing upward from its original line so
+	// it stays inside the window
+	private Vector3 m_SkinHintPosition;
+
+	private float m_SkinHintLineHeight; // one line's height, in the label's own units
+
+	private float m_SkinHintLineTextHeight; // the same, as the label measures it (textSize.y)
+
+	private float m_SkinHintMaxWidth; // widest line allowed, as the label measures it (textSize.x)
+
+	private const int SkinHintMaxLines = 5;
+
 	public AudioSource m_MenuMusic;
 
 	private float m_MusicVolume = 1f;
@@ -443,6 +461,29 @@ public class GuiMainMenu : MonoBehaviour
 			}
 		}
 		GuiBaseUtils.RegisterButtonDelegate(m_LayoutSkins, s_ButtonBackName, null, OnTouchMoreGamesBack);
+		foreach (GUIBase_Label label in m_LayoutSkins.GetComponentsInChildren<GUIBase_Label>(true))
+		{
+			if (label.name == "Hint_Label")
+			{
+				m_SkinHintLabel = label;
+				m_SkinHintDefault = label.text;
+				m_SkinHintPosition = label.transform.localPosition;
+				GUIBase_Widget hintWidget = label.GetComponent<GUIBase_Widget>();
+				m_SkinHintLineHeight = (hintWidget != null) ? hintWidget.m_Height : 0f;
+				m_SkinHintLineTextHeight = Mathf.Max(0.0001f, label.textSize.y);
+				// The card grid spans the window's width: lines may run from the left edge of the
+				// first card column to the right edge of the last (in the label's own units)
+				m_SkinHintMaxWidth = label.textSize.x * 1.5f;
+				if (m_SkinButtons.Length >= 4 && m_SkinButtons[0] != null && m_SkinButtons[3] != null)
+				{
+					float left = label.transform.InverseTransformPoint(m_SkinButtons[0].transform.position).x;
+					float right = label.transform.InverseTransformPoint(m_SkinButtons[3].transform.position).x;
+					float columns = Mathf.Abs(right - left);
+					m_SkinHintMaxWidth = columns + columns / 3f * 0.85f; // plus about one card's width
+				}
+				break;
+			}
+		}
 		UpdateSkinButtons();
 	}
 
@@ -485,12 +526,90 @@ public class GuiMainMenu : MonoBehaviour
 		}
 	}
 
+	// Shows a skin's perks, costs and flavour on the hint line; -1 = the original note
+	private void ShowSkinInfo(int skin)
+	{
+		if (m_SkinHintLabel == null)
+		{
+			return;
+		}
+		string text = (skin >= 0 && skin < PlayerSkins.Skins.Length) ? PlayerSkins.Skins[skin].Stats.Description : m_SkinHintDefault;
+		text = WrapSkinHint(text);
+		m_SkinHintLabel.SetNewText(text);
+		// Grow upward: keep the bottom line where the original single line was
+		float extraLines = m_SkinHintLabel.textSize.y / m_SkinHintLineTextHeight - 1f;
+		Vector3 position = m_SkinHintPosition;
+		position.y -= extraLines * m_SkinHintLineHeight * 0.5f * m_SkinHintLabel.transform.localScale.y;
+		m_SkinHintLabel.transform.localPosition = position;
+		m_SkinHintLabel.SetNewText(text); // regenerate at the new position
+	}
+
+	// Word-wraps the hint to the window's width (measured with the label's own font), keeping its
+	// line breaks, up to SkinHintMaxLines lines
+	private string WrapSkinHint(string text)
+	{
+		System.Text.StringBuilder result = new System.Text.StringBuilder();
+		int lines = 0;
+		foreach (string paragraph in text.Split('\n'))
+		{
+			string line = "";
+			foreach (string word in paragraph.Split(' '))
+			{
+				if (word.Length == 0)
+				{
+					continue;
+				}
+				string candidate = (line.Length == 0) ? word : (line + " " + word);
+				m_SkinHintLabel.SetNewText(candidate);
+				if (line.Length > 0 && m_SkinHintLabel.textSize.x > m_SkinHintMaxWidth)
+				{
+					if (lines > 0)
+					{
+						result.Append('\n');
+					}
+					result.Append(line);
+					lines++;
+					line = word;
+				}
+				else
+				{
+					line = candidate;
+				}
+			}
+			if (line.Length > 0)
+			{
+				if (lines > 0)
+				{
+					result.Append('\n');
+				}
+				result.Append(line);
+				lines++;
+			}
+		}
+		if (lines > SkinHintMaxLines)
+		{
+			Debug.LogWarning("[Skins] Hint text runs to " + lines + " lines: " + text);
+		}
+		return result.ToString();
+	}
+
+	// Skin card under the controller cursor (MenuItems[4]: the cards, then Back)
+	private void ShowSkinInfoForSelection(int selection)
+	{
+		if (m_CurrentState != E_MenuState.E_MS_MORE_GAMES)
+		{
+			return;
+		}
+		ShowSkinInfo((selection >= 0 && selection < m_SkinButtons.Length) ? selection : -1);
+	}
+
 	private void OnTouchButtonSkin(int skin, bool inside)
 	{
 		if (!inside)
 		{
 			return;
 		}
+		ShowSkinInfo(skin);
 		GuiOptions.playerSkin = PlayerSkins.ClampIndex(skin);
 		GuiOptions.Save();
 		UpdateSkinButtons();
@@ -718,6 +837,7 @@ public class GuiMainMenu : MonoBehaviour
 		case E_MenuState.E_MS_MORE_GAMES:
 			UpdateSkinButtons();
 			MFGuiManager.Instance.ShowPivot(m_PivotMoreGames, true);
+			ShowSkinInfo(PlayerSkins.ClampIndex(GuiOptions.playerSkin));
 			break;
 		case E_MenuState.E_MS_OPT:
 			GuiOptionsMenu.Instance.Show();
@@ -1708,6 +1828,7 @@ public class GuiMainMenu : MonoBehaviour
 		{
 			currentMenuItem.Callback(GUIBase_Callback.E_CallbackType.E_CT_ON_MOUSEOVER_BEGIN);
 		}
+		ShowSkinInfoForSelection(MenuSelection);
 	}
 
 	private void UpdateSelection(int newSel)
@@ -1723,6 +1844,7 @@ public class GuiMainMenu : MonoBehaviour
 			currentMenuItem.Callback(GUIBase_Callback.E_CallbackType.E_CT_ON_MOUSEOVER_BEGIN);
 		}
 		MenuSelection = newSel;
+		ShowSkinInfoForSelection(newSel);
 	}
 
 	private void UpdateSelectionDelayed()

@@ -155,6 +155,54 @@ public class ComponentPlayer : MonoBehaviour
 		{
 			PlayerSkins.Apply(Owner, ref m_OriginalModel, GuiOptions.playerSkin);
 		}
+		ApplySkinStats();
+	}
+
+	// The player's own stats before any skin's multipliers, recorded the first time
+	private bool m_BaseStatsStored;
+
+	private float m_BaseMaxHealth;
+
+	private float m_BaseRunSpeed;
+
+	private float m_BaseWalkSpeed;
+
+	private float m_BaseCoverSpeed;
+
+	private float m_BaseRollDistance;
+
+	// Applies the worn skin's class stats (PlayerSkins.SkinStats). Health, speed and roll live on
+	// the blackboard; damage, reload, accuracy, ammo and healing are read from
+	// PlayerSkins.ActiveStats where they are used.
+	public void ApplySkinStats()
+	{
+		BlackBoard.BaseSettings setup = Owner.BlackBoard.BaseSetup;
+		if (!m_BaseStatsStored)
+		{
+			m_BaseStatsStored = true;
+			m_BaseMaxHealth = setup.MaxHealth;
+			m_BaseRunSpeed = setup.MaxRunSpeed;
+			m_BaseWalkSpeed = setup.MaxWalkSpeed;
+			m_BaseCoverSpeed = setup.MaxCoverSpeed;
+			m_BaseRollDistance = setup.RollDistance;
+		}
+		PlayerSkins.SkinStats stats = PlayerSkins.ActiveStats;
+		float oldMax = setup.MaxHealth;
+		setup.MaxHealth = m_BaseMaxHealth * stats.Health;
+		if (oldMax > 0f)
+		{
+			Owner.BlackBoard.Health = Mathf.Min(Owner.BlackBoard.Health * setup.MaxHealth / oldMax, setup.MaxHealth);
+		}
+		setup.MaxRunSpeed = m_BaseRunSpeed * stats.Speed;
+		setup.MaxWalkSpeed = m_BaseWalkSpeed * stats.Speed;
+		setup.MaxCoverSpeed = m_BaseCoverSpeed * stats.Speed;
+		setup.RollDistance = m_BaseRollDistance * stats.Roll;
+		// Weapons: only once the level has handed them out (ComponentWeaponsPlayer.Initialize applies
+		// them itself at level start), otherwise the inventory would collide with the extra weapons
+		if (Owner.WeaponComponent != null && Owner.WeaponComponent.CurrentWeapon != E_WeaponType.None)
+		{
+			Owner.WeaponComponent.ApplySkinStats();
+		}
 	}
 
 	private void Activate(SpawnPoint spawn)
@@ -185,6 +233,7 @@ public class ComponentPlayer : MonoBehaviour
 			{
 				GuiOptions.playerSkin = next;
 				GuiOptions.Save();
+				ApplySkinStats();
 				Debug.Log("[PlayerSkin] " + PlayerSkins.Skins[next].Name);
 			}
 		}
@@ -337,9 +386,10 @@ public class ComponentPlayer : MonoBehaviour
 		{
 			BloodFXManager.Instance.SetHealthNormalized(Owner.BlackBoard.Health / Owner.BlackBoard.RealMaxHealth);
 		}
-		if (Owner.IsAlive && !(LastInjuryTime + Game.Instance.DontHealTime > Time.timeSinceLevelLoad) && Owner.BlackBoard.Health != Owner.BlackBoard.RealMaxHealth)
+		PlayerSkins.SkinStats stats = PlayerSkins.ActiveStats;
+		if (Owner.IsAlive && !(LastInjuryTime + Game.Instance.DontHealTime * stats.RegenDelay > Time.timeSinceLevelLoad) && Owner.BlackBoard.Health != Owner.BlackBoard.RealMaxHealth)
 		{
-			Owner.BlackBoard.Health = Mathf.Min(Owner.BlackBoard.Health + Game.Instance.HealingModificator * Time.deltaTime, Owner.BlackBoard.RealMaxHealth);
+			Owner.BlackBoard.Health = Mathf.Min(Owner.BlackBoard.Health + Game.Instance.HealingModificator * stats.RegenRate * Time.deltaTime, Owner.BlackBoard.RealMaxHealth);
 		}
 	}
 
@@ -356,9 +406,51 @@ public class ComponentPlayer : MonoBehaviour
 			return;
 		}
 		WeaponBase weapon = Owner.WeaponComponent.GetCurrentWeapon();
-		if (weapon != null && weapon.NextFireMode() && (bool)GuiHUD.Instance)
+		if (weapon != null && weapon.NextFireMode())
 		{
-			GuiHUD.Instance.ShowFireMode(weapon.FireModeName);
+			if ((bool)GuiHUD.Instance)
+			{
+				GuiHUD.Instance.ShowFireMode(weapon.FireModeName);
+			}
+			if (!weapon.IsBusy()) // not mid-reload, mid-shot or mid-switch
+			{
+				StopCoroutine("FireModeHandling");
+				StartCoroutine("FireModeHandling", weapon);
+			}
+		}
+	}
+
+	// Small "hands on the gun" movement when the fire mode changes. There's no animation made for
+	// it, so it borrows the start of the weapon's reload animation (the hands moving to the gun),
+	// played additively at low strength over the current pose and faded back out before the
+	// reload proper would begin. It picks the reload clip for the current stance (standing,
+	// running, in cover), like a real reload does.
+	public float FireModeMoveStrength = 0.12f; // 0 = off, 1 = the full reload movement
+
+	public float FireModeMoveTime = 0.3f; // seconds before it fades back out
+
+	public float FireModeMoveSpeed = 1.3f; // playback speed of the borrowed clip
+
+	private System.Collections.IEnumerator FireModeHandling(WeaponBase weapon)
+	{
+		Animation animation = GetComponent<Animation>();
+		string clip = Owner.AnimSet.GetWeaponAnim(E_WeaponAction.Reload);
+		if (FireModeMoveStrength <= 0f || animation == null || string.IsNullOrEmpty(clip) || animation[clip] == null)
+		{
+			yield break;
+		}
+		float start = Time.timeSinceLevelLoad;
+		AnimationState state = animation[clip];
+		state.layer = 2;
+		state.blendMode = AnimationBlendMode.Additive;
+		state.speed = FireModeMoveSpeed;
+		animation.Rewind(clip);
+		animation.Blend(clip, FireModeMoveStrength, 0.08f);
+		yield return new WaitForSeconds(FireModeMoveTime);
+		// If a real reload started meanwhile it owns the clip now (full weight, its own speed)
+		if (weapon.LastReloadTime < start)
+		{
+			animation.Blend(clip, 0f, 0.15f);
 		}
 	}
 

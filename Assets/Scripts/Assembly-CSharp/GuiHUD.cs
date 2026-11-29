@@ -105,7 +105,8 @@ public class GuiHUD : MonoBehaviour
 		E_317_InjectFuel = 56,
 		E_318_Overheating = 57,
 		E_319_Escape = 58,
-		COUNT = 59
+		E_014_NewWeaponGatling = 59, // added: layout "14_NewWeaponGatling" (cloned from 13_NewWeaponPlasma)
+		COUNT = 60
 	}
 
 	private const float hideControlsInactivityTime = 20f;
@@ -258,14 +259,14 @@ public class GuiHUD : MonoBehaviour
 
 	private E_CrosshairType m_CrosshairType;
 
-	private static string[] s_MessageName = new string[59]
+	private static string[] s_MessageName = new string[60]
 	{
 		"Death_Layout", "FailedSara_Layout", "01_GameLoaded", "02_Checkpoint", "03_PickedAmmoSMG", "04_PickedAmmoShotg", "05_PickedAmmoGrnd", "06_PickedAmmoRPG", "07_NewWeaponShotg", "08_NewWeaponGrnd",
 		"09_NewWeaponRPG", "10_SupplyCrate", "11_Collectible", "12_PickedAmmoPlasma", "13_NewWeaponPlasma", "101_DoorsUnlocked", "102_ElevatorActivated", "103_LadderActivated", "104_ExcavatorProgram", "105_Forcefield",
 		"106_TerminalMalfunction", "107_PowernodeRestarted", "108_PlatformActivated", "109_IgnitorDeactivated", "110_IgnitorActivated", "112_CargoPlatform", "113_CargoGate", "114_DeactivateMissile", "115_MissileDeactivated", "116_BulkheadOpened",
 		"117_PowerDeactivated", "118_CraneActivated", "201_TutorialHint01", "202_TutorialHint02", "203_TutorialHint03", "204_TutorialHint04", "205_TutorialHint05", "119_KeycardPickedUp", "120_FindKeycard", "300_ActivateBeacon",
 		"301_FindWayFacility", "302_Investigate", "303_FanBlock", "304_HotCircuit", "305_Pursue", "306_RestorePower", "307_ElevatorPower", "308_FindWayDestroy", "309_UnlockEject", "310_FirstUnitUnlock",
-		"311_FirstUnitEject", "312_SecondUnitUnlock", "313_SecondUnitEject", "314_ThirdUnitUnlock", "315_ThirdUnitEject", "316_FindWayEject", "317_InjectFuel", "318_Overheating", "319_Escape"
+		"311_FirstUnitEject", "312_SecondUnitUnlock", "313_SecondUnitEject", "314_ThirdUnitUnlock", "315_ThirdUnitEject", "316_FindWayEject", "317_InjectFuel", "318_Overheating", "319_Escape", "14_NewWeaponGatling"
 	};
 
 	public E_HudMessageType m_ShowingMessage = E_HudMessageType.E_NONE;
@@ -458,14 +459,14 @@ public class GuiHUD : MonoBehaviour
 
 	private void InitMessages()
 	{
-		m_LayoutMessage = new GUIBase_Layout[59];
+		m_LayoutMessage = new GUIBase_Layout[(int)E_HudMessageType.COUNT];
 		m_PivotMessages = MFGuiManager.Instance.GetPivot("Messages");
 		if (!m_PivotMessages)
 		{
 			Debug.LogError("Pivot 'Messages' not found! ");
 			return;
 		}
-		for (int i = 0; i < 59; i++)
+		for (int i = 0; i < (int)E_HudMessageType.COUNT; i++)
 		{
 			m_LayoutMessage[i] = GuiBaseUtils.GetLayout(s_MessageName[i], m_PivotMessages);
 		}

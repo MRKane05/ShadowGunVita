@@ -5713,7 +5713,7 @@ GameObject:
   - component: {fileID: 5426}
   - component: {fileID: 4165}
   m_Layer: 0
-  m_Name: w_lshotgun
+  m_Name: w_gatling
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -5803,7 +5803,7 @@ GameObject:
   - component: {fileID: 6791}
   - component: {fileID: 900000051}
   m_Layer: 5
-  m_Name: Weaponbox_Shotgun
+  m_Name: Weaponbox_Gatling
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -39335,13 +39335,13 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInternal: {fileID: 0}
   m_GameObject: {fileID: 352}
-  m_LocalRotation: {x: 0.090985395, y: -0.66866326, z: -0.31074288, w: 0.66936535}
-  m_LocalPosition: {x: 0.275959, y: -0.19136724, z: 0.56588525}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalRotation: {x: 0.3265224, y: -0.6602795, z: 0.30617273, w: 0.6030525}
+  m_LocalPosition: {x: 0.3519871, y: 0.019840777, z: 0.61799616}
+  m_LocalScale: {x: 0.7, y: 0.7, z: 0.7}
   m_Children: []
   m_Father: {fileID: 2380}
   m_RootOrder: 6
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 52.953003, y: -98.12701, z: -5.899}
 --- !u!4 &2380
 Transform:
   m_ObjectHideFlags: 0
@@ -66205,7 +66205,7 @@ MeshRenderer:
   m_ReflectionProbeUsage: 1
   m_RenderingLayerMask: 4294967295
   m_Materials:
-  - {fileID: 2100000, guid: 0b41dd67fe0f74d4f8b4b77f8fe28b64, type: 2}
+  - {fileID: 2100000, guid: 098e476a763523a4fb842e6357be117d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -107621,7 +107621,7 @@ MeshFilter:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInternal: {fileID: 0}
   m_GameObject: {fileID: 352}
-  m_Mesh: {fileID: 4300000, guid: 9e012bf82e17299458b19e6f2545700f, type: 2}
+  m_Mesh: {fileID: 4300000, guid: 14c2fe16ca2a07d4699fe59a09398cc3, type: 2}
 --- !u!33 &5427
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -152200,7 +152200,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startRotationX:
       serializedVersion: 2
-      minMaxState: 0
+      minMaxState: 3
       scalar: 0
       minScalar: 0
       maxCurve:
@@ -152253,7 +152253,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startRotationY:
       serializedVersion: 2
-      minMaxState: 0
+      minMaxState: 3
       scalar: 0
       minScalar: 0
       maxCurve:
@@ -256839,7 +256839,7 @@ MonoBehaviour:
   EntryTransform: {fileID: 2377}
   UserAnimationClip: {fileID: 7400000, guid: e5507be49326b1c4e969499ccd171117, type: 2}
   OnGameEvents: []
-  Weapon: 4
+  Weapon: 14
   WeaponVisual: {fileID: 352}
   SoundTake: {fileID: 8300000, guid: 414d03ecd8081f542b8c414ffd61d45c, type: 3}
   CutsceneCamera: {fileID: 355}

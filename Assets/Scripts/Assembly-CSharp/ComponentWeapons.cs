@@ -69,7 +69,37 @@ public class ComponentWeapons : MonoBehaviour
 		}
 		WeaponBase weapon2 = WeaponManager.Instance.GetWeapon(weapon);
 		Weapons.Add(weapon2.WeaponType, weapon2);
+		if (Owner.IsPlayer)
+		{
+			weapon2.ApplyAmmoCapacity(PlayerSkins.ActiveStats.AmmoCapacity);
+		}
 		Owner.BlackBoard.Desires.Weapon = weapon;
+	}
+
+	// Player only: applies the worn skin's ammo capacity to every weapon held and gives the skin's
+	// starting weapons if they're missing (without switching to them)
+	public void ApplySkinStats()
+	{
+		if (Weapons == null || !Owner.IsPlayer)
+		{
+			return;
+		}
+		PlayerSkins.SkinStats stats = PlayerSkins.ActiveStats;
+		foreach (E_WeaponType type in stats.StartWeapons)
+		{
+			if (!Weapons.ContainsKey(type))
+			{
+				WeaponBase weapon = WeaponManager.Instance.GetWeapon(type);
+				if (weapon != null)
+				{
+					Weapons.Add(type, weapon);
+				}
+			}
+		}
+		foreach (KeyValuePair<E_WeaponType, WeaponBase> weapon in Weapons)
+		{
+			weapon.Value.ApplyAmmoCapacity(stats.AmmoCapacity);
+		}
 	}
 
 	protected void AddWeaponToOwnerHand(WeaponBase weapon)

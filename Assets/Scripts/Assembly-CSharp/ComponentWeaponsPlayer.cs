@@ -29,6 +29,8 @@ public class ComponentWeaponsPlayer : ComponentWeapons
 			base.CurrentWeapon = E_WeaponType.None;
 			AddWeaponToOwnerHand(base.DefaultWeapon);
 		}
+		// Skin class: starting weapons and ammo capacity
+		ApplySkinStats();
 		Owner.WorldState.SetWSProperty(E_PropKey.WeaponLoaded, GetCurrentWeapon().ClipAmmo > 0);
 		GuiHUD.Instance.OnCurrentWeaponChanged(base.CurrentWeapon);
 	}

@@ -118,6 +118,45 @@ public abstract class WeaponBase : MonoBehaviour
 
 	private int m_ShotCounter;
 
+	// Skin class stats (PlayerSkins.SkinStats) for the player's weapons; 1 for everyone else
+	protected bool IsHeldByPlayer
+	{
+		get
+		{
+			return Owner != null && Owner.IsPlayer;
+		}
+	}
+
+	private PlayerSkins.SkinStats PlayerStats
+	{
+		get
+		{
+			return IsHeldByPlayer ? PlayerSkins.ActiveStats : null;
+		}
+	}
+
+	// Projectile settings copy for weapons without fire modes, when the player's damage is scaled
+	private Projectile.InitSettings m_PlainProjSettings;
+
+	private float m_ProjSettingsDamageMul = 1f;
+
+	// MaxAmmoInWeapon as set on the prefab, before any skin's ammo capacity
+	private int m_BaseMaxAmmoInWeapon = int.MinValue;
+
+	public void ApplyAmmoCapacity(float multiplier)
+	{
+		if (m_BaseMaxAmmoInWeapon == int.MinValue)
+		{
+			m_BaseMaxAmmoInWeapon = MaxAmmoInWeapon;
+		}
+		if (m_BaseMaxAmmoInWeapon <= 0) // 0 = clip only (plasma), -1 = unlimited
+		{
+			return;
+		}
+		MaxAmmoInWeapon = Mathf.Max(1, Mathf.RoundToInt(m_BaseMaxAmmoInWeapon * multiplier));
+		_AmmoInWeapon = Mathf.Min(_AmmoInWeapon, MaxAmmoInWeapon);
+	}
+
 	protected FireMode[] FireModes;
 
 	// One projectile settings object per mode, so changing mode never alters shots already in flight
@@ -201,7 +240,9 @@ public abstract class WeaponBase : MonoBehaviour
 		get
 		{
 			FireMode mode = CurrentFireMode;
-			return (mode == null) ? Dispersion : (Dispersion * mode.DispersionMul);
+			float dispersion = (mode == null) ? Dispersion : (Dispersion * mode.DispersionMul);
+			PlayerSkins.SkinStats stats = PlayerStats;
+			return (stats == null) ? dispersion : (dispersion * stats.Dispersion);
 		}
 	}
 
@@ -210,9 +251,27 @@ public abstract class WeaponBase : MonoBehaviour
 		get
 		{
 			FireMode mode = CurrentFireMode;
+			PlayerSkins.SkinStats stats = PlayerStats;
+			float damageMul = (stats == null) ? 1f : stats.DamageDealt;
+			if (damageMul != m_ProjSettingsDamageMul)
+			{
+				// The owner or the player's skin changed: rebuild the cached copies
+				m_ProjSettingsDamageMul = damageMul;
+				m_ModeProjSettings = null;
+				m_PlainProjSettings = null;
+			}
 			if (mode == null)
 			{
-				return InitProjSettings;
+				if (damageMul == 1f)
+				{
+					return InitProjSettings;
+				}
+				if (m_PlainProjSettings == null)
+				{
+					m_PlainProjSettings = new Projectile.InitSettings(InitProjSettings);
+					m_PlainProjSettings.Damage = InitProjSettings.Damage * damageMul;
+				}
+				return m_PlainProjSettings;
 			}
 			if (m_ModeProjSettings == null)
 			{
@@ -222,7 +281,7 @@ public abstract class WeaponBase : MonoBehaviour
 			if (settings == null)
 			{
 				settings = new Projectile.InitSettings(InitProjSettings);
-				settings.Damage = InitProjSettings.Damage * mode.DamageMul;
+				settings.Damage = InitProjSettings.Damage * mode.DamageMul * damageMul;
 				settings.Mode = mode.ProjectileMode;
 				settings.FalloffStart = mode.FalloffStart;
 				settings.FalloffEnd = mode.FalloffEnd;
@@ -465,8 +524,12 @@ public abstract class WeaponBase : MonoBehaviour
 		}
 	}
 
+	// When Reload last ran (Time.timeSinceLevelLoad); ComponentPlayer's fire-mode movement checks it
+	public float LastReloadTime { get; private set; }
+
 	public virtual void Reload()
 	{
+		LastReloadTime = Time.timeSinceLevelLoad;
 		Owner.SoundPlay((!Owner.IsPlayer) ? SoundsSetupAI.SoundReload : SoundsSetupPlayer.SoundReload);
 		if (MaxAmmoInWeapon == -1)
 		{
@@ -479,7 +542,20 @@ public abstract class WeaponBase : MonoBehaviour
 			_AmmoInClip += num;
 			_AmmoInWeapon -= num;
 		}
-		SetBusy(TimeReload);
+		PlayerSkins.SkinStats stats = PlayerStats;
+		float reloadMul = (stats == null) ? 1f : Mathf.Max(0.1f, stats.Reload);
+		SetBusy(TimeReload * reloadMul);
+		if (IsHeldByPlayer)
+		{
+			// Play the reload animation at the matching speed (it's re-set each reload, so a skin
+			// change or an AI using the same animation set isn't left with the wrong speed)
+			Animation animation = Owner.GetComponent<Animation>();
+			string reloadAnim = Owner.AnimSet.GetWeaponAnim(E_WeaponAction.Reload);
+			if (animation != null && !string.IsNullOrEmpty(reloadAnim) && animation[reloadAnim] != null)
+			{
+				animation[reloadAnim].speed = 1f / reloadMul;
+			}
+		}
 	}
 
 	public virtual void WeaponArm()

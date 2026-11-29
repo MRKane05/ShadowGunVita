@@ -40,6 +40,8 @@ public class Game : MonoBehaviour
 						AmmonInWeapon = 30
 					});
 					break;
+				case 1: // level_02: the shotgun comes from level 1's box (this case was missing, so
+				        // level 2 fell through to the level 7+ set with all four weapons)
 				case 2:
 				case 3:
 					Weapons.Add(E_WeaponType.SMG, new WeaponInfo
