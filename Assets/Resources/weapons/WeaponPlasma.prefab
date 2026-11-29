@@ -399,9 +399,16 @@ MonoBehaviour:
     SoundFire:
     - {fileID: 8300000, guid: 05514ed2a637b5b42992221d47d25696, type: 3}
   Muzzle: {fileID: 179954}
+  SoundModeSwitch: {fileID: 8300000, guid: 33ffa67e58f5fe7408c60eb1ada6fab0, type: 3}
   Shells: {fileID: 0}
   LightningMaterial: {fileID: 2100000, guid: ab82c3b0d8cb41a584ef5048cfd7cd44, type: 2}
-  SoundModeSwitch: {fileID: 8300000, guid: 33ffa67e58f5fe7408c60eb1ada6fab0, type: 3}
+  LightningLoop: {fileID: 8300000, guid: ab0cc9e0fec42ce45bda8528bbd7c959, type: 3}
+  LightningStop: {fileID: 8300000, guid: 972c19d8a95b434459d3fd4f2ef6e265, type: 3}
+  LightningVolume: 1
+  LightningFadeOut: 0.08
+  LightningWidth: 0.14
+  LightningSegments: 10
+  LightningJitter: 0.18
 --- !u!1001 &100100000
 Prefab:
   m_ObjectHideFlags: 1

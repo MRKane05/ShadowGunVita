@@ -196,9 +196,10 @@ public static class PlayerSkins
 			"Rshoulder", "Rthigh", "Lcalf", "Lfoot", "Lforearm", "Lthumb", "Lwrist", "Lfingers", "Rcalf", "Rfoot",
 			"Rforearm", "Rthumb", "Rwrist", "Rfingers", "face_jaw"
 		}, new string[2] { "face_jaw", "head" }).WithBoneScales("head", 1.1f), // bigger head evens out her head/shoulder ratio
-		// MongoMan, the Doctor's robot form (level 5 boss), skinned in Blender to the player's skeleton
-		// from the parts kit (Tools > Skins > Export MongoMan for Blender). Uses the boss's own materials.
-		Skin.FromModel("MongoMan", "skins/MongoMan", "enemies/Enemy_MinibossL05")
+		// Dr Simon's mechanical body (the level 5 boss; "MongoMan" / Enemy_MinibossL05 in the game's
+		// files), skinned in Blender to the player's skeleton from the parts kit (Tools > Skins >
+		// Export MongoMan for Blender). Uses the boss's own materials. The card shows "DR SIMON".
+		Skin.FromModel("Dr Simon", "skins/MongoMan", "enemies/Enemy_MinibossL05")
 	};
 
 	// The player's own model, captured before the first swap so it can be put back

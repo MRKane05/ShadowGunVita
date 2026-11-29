@@ -34,6 +34,21 @@ public class WeaponPlasma : WeaponBase
 
 	public Material LightningMaterial;
 
+	// Looping sound while the LIGHTNING beam fires (assign on the WeaponPlasma prefab). If empty,
+	// the plasma shot sound plays instead. LightningStop is an optional one-shot tail for release.
+	public AudioClip LightningLoop;
+
+	public AudioClip LightningStop;
+
+	[Range(0f, 1f)]
+	public float LightningVolume = 1f;
+
+	public float LightningFadeOut = 0.08f; // seconds to fade the loop out when the beam stops
+
+	private AudioSource m_LoopAudio;
+
+	private float m_LoopFade; // > 0 while fading out
+
 	public float LightningWidth = 0.14f;
 
 	public int LightningSegments = 10;
@@ -73,6 +88,11 @@ public class WeaponPlasma : WeaponBase
 	protected override void PlaySoundFire()
 	{
 		FireMode mode = base.CurrentFireMode;
+		if (mode != null && mode.Beam && LightningLoop != null)
+		{
+			StartLightningLoop();
+			return;
+		}
 		// The beam ticks fast: let the fire sound play through instead of restarting every tick
 		if (mode != null && mode.Beam && Audio != null && Audio.isPlaying)
 		{
@@ -143,8 +163,60 @@ public class WeaponPlasma : WeaponBase
 		}
 	}
 
+	private void StartLightningLoop()
+	{
+		if (m_LoopAudio == null)
+		{
+			// A second source on the weapon, set up like the weapon's own (3D distance, mixer group)
+			m_LoopAudio = GameObject.AddComponent<AudioSource>();
+			if (Audio != null)
+			{
+				m_LoopAudio.outputAudioMixerGroup = Audio.outputAudioMixerGroup;
+				m_LoopAudio.spatialBlend = Audio.spatialBlend;
+				m_LoopAudio.rolloffMode = Audio.rolloffMode;
+				m_LoopAudio.minDistance = Audio.minDistance;
+				m_LoopAudio.maxDistance = Audio.maxDistance;
+				m_LoopAudio.priority = Audio.priority;
+			}
+			m_LoopAudio.playOnAwake = false;
+			m_LoopAudio.loop = true;
+		}
+		m_LoopFade = 0f;
+		m_LoopAudio.volume = LightningVolume;
+		if (m_LoopAudio.clip != LightningLoop || !m_LoopAudio.isPlaying)
+		{
+			m_LoopAudio.clip = LightningLoop;
+			m_LoopAudio.Play();
+		}
+	}
+
+	// Called every frame: fades the loop out once the beam has stopped (trigger released, out of
+	// cells, mode or weapon changed)
+	private void UpdateLightningLoop(bool firing)
+	{
+		if (m_LoopAudio == null || !m_LoopAudio.isPlaying || firing)
+		{
+			return;
+		}
+		if (m_LoopFade <= 0f)
+		{
+			m_LoopFade = Mathf.Max(LightningFadeOut, 0.001f);
+			if (LightningStop != null && Owner != null)
+			{
+				Owner.SoundPlay(LightningStop);
+			}
+		}
+		m_LoopAudio.volume -= LightningVolume * Time.deltaTime / m_LoopFade;
+		if (m_LoopAudio.volume <= 0.001f)
+		{
+			m_LoopAudio.Stop();
+			m_LoopFade = 0f;
+		}
+	}
+
 	private void LateUpdate()
 	{
+		UpdateLightningLoop(Owner != null && Time.time < m_BeamVisibleUntil);
 		bool show = Owner != null && Time.time < m_BeamVisibleUntil && TransformShot != null && LightningMaterial != null;
 		if (!show)
 		{
@@ -213,6 +285,11 @@ public class WeaponPlasma : WeaponBase
 		if (m_Beam != null)
 		{
 			m_Beam.enabled = false;
+		}
+		if (m_LoopAudio != null)
+		{
+			m_LoopAudio.Stop();
+			m_LoopFade = 0f;
 		}
 		base.UnlinkFromOwner();
 	}

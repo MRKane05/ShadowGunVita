@@ -97,13 +97,18 @@ public class Game : MonoBehaviour
 					}
 					break;
 				}
-				// TESTING: give the Gatling at the start of every level. Remove once it's placed in
-				// weapon boxes (InteractionWeaponBox.Weapon = Gatling).
-				Weapons.Add(E_WeaponType.Gatling, new WeaponInfo
+				// The Gatling is first found in a weapon box in level 8 (Weaponbox_Gatling, _GameZone_05;
+				// level 9's box in _GameZone_12a tops it up), so chapter select gives it from level 9 on
+				// (indexes 8 and 9 = level_09, level_10). The DLC levels are their own campaign and don't
+				// have it.
+				if (level == 8 || level == 9)
 				{
-					AmmoInClip = 150,
-					AmmonInWeapon = 300
-				});
+					Weapons.Add(E_WeaponType.Gatling, new WeaponInfo
+					{
+						AmmoInClip = 150,
+						AmmonInWeapon = 300
+					});
+				}
 				WeaponSelected = E_WeaponType.SMG;
 			}
 
@@ -736,6 +741,7 @@ public class Game : MonoBehaviour
 	float lerpProgress = 0;
 	private IEnumerator LoadScene(string scene)
 	{
+		Canvas_GameExtras.Instance.TriggerLoadingScreenHint();
 		PauseScreenTimeout(120f);
 		yield return new WaitForEndOfFrame();
 		yield return new WaitForEndOfFrame();
