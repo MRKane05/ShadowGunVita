@@ -307,33 +307,33 @@ public static class PlayerSkins
 		Skin.FromPrefab("Default", null).WithCards(0).WithStats(new SkinStats
 		{
 			Perks = "BALANCED ALL-ROUNDER",
-			Flavour = "JOHN SLADE. NO TRICKS, NO WEAKNESSES."
+			Flavour = "JOHN SLADE. A TRUE SHADOWGUN: NO TRICKS, NO WEAKNESSES, ALL PROFESSIONAL."
 		}),
 		Skin.FromPrefab("Mutant", "enemies/EnemyMutant").WithCards(2).WithStats(new SkinStats
 		{
 			Health = 1.25f, RegenRate = 1.3f, Speed = 0.9f,
 			Perks = "+25% HEALTH, FASTER HEALING", Costs = "-10% SPEED",
-			Flavour = "BRED IN THE DOCTOR'S TANKS TO SOAK UP PUNISHMENT."
+			Flavour = "MUTATED IN THE DOCTOR'S TANKS TO SOAK UP PUNISHMENT."
 		}),
 		Skin.FromPrefab("Shielder", "enemies/EnemyShielder").WithCards(4).WithStats(new SkinStats
 		{
 			DamageTaken = 0.75f, Speed = 1.1f, Health = 0.75f,
 			Perks = "TAKES 25% LESS DAMAGE, +10% SPEED", Costs = "-25% HEALTH",
-			Flavour = "LIGHT ARMOUR, QUICK FEET. LETS THE PLATING DO THE WORK."
+			Flavour = "LIGHT ARMOUR, QUICK FEET. LETS THE SHIELD DO THE WORK."
 		}),
 		Skin.FromPrefab("Elite", "enemies/EnemyElite").WithCards(6).WithStats(new SkinStats
 		{
 			DamageDealt = 1.15f, Health = 0.85f,
 			StartWeapons = new E_WeaponType[1] { E_WeaponType.GrenadeLauncher },
 			Perks = "+15% DAMAGE, STARTS WITH GRENADE LAUNCHER", Costs = "-15% HEALTH",
-			Flavour = "THE DOCTOR'S BEST SOLDIERS. HIT HARD, NEVER HOLD BACK."
+			Flavour = "THE DOCTOR'S BEST SOLDIERS. HIT HARD, AND NEVER HOLD BACK."
 		}),
 		Skin.FromPrefab("Heavy", "enemies/EnemyHeavy").WithCards(9).WithStats(new SkinStats
 		{
 			Health = 1.4f, AmmoCapacity = 1.5f, Speed = 0.8f, Reload = 1.6f,
 			StartWeapons = new E_WeaponType[1] { E_WeaponType.Gatling },
 			Perks = "+40% HEALTH, +50% AMMO, STARTS WITH GATLING", Costs = "-20% SPEED, MUCH SLOWER RELOAD",
-			Flavour = "A WALKING ARSENAL. SLOW TO MOVE, SLOWER TO STOP."
+			Flavour = "A WALKING ARSENAL. SLOW TO MOVE, AND SLOWER TO STOP."
 		}),
 		// "EnemyScientist" in the game files, but the model is a Toltech R.A.T.S. mercenary
 		Skin.FromPrefab("R.A.T.S.", "enemies/EnemyScientist").WithCards(12).WithStats(new SkinStats
@@ -355,7 +355,7 @@ public static class PlayerSkins
 		{
 			Speed = 1.07f, Roll = 1.25f, RegenRate = 0.75f,
 			Perks = "+7% SPEED, LONGER ROLL", Costs = "SLOWER HEALING",
-			Flavour = "BUILT FOR SPEED, NOT FOR SELF-REPAIR."
+			Flavour = "BUILT FOR LOOKS AND AGILITY, NOT FOR SELF-REPAIR."
 		}),
 		// Dr Simon's mechanical body (the level 5 boss; "MongoMan" / Enemy_MinibossL05 in the game's
 		// files), skinned in Blender to the player's skeleton from the parts kit (Tools > Skins >
