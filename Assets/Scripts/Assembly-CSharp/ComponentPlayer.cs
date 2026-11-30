@@ -151,6 +151,12 @@ public class ComponentPlayer : MonoBehaviour
 		Controls.ChangeWeaponDelegate = ActionChangeWeapon;
 		BlackBoard blackBoard = Owner.BlackBoard;
 		blackBoard.ActionHandler = (BlackBoard.AgentActionHandler)Delegate.Combine(blackBoard.ActionHandler, new BlackBoard.AgentActionHandler(HandleAction));
+		// A saved skin that's locked (e.g. the save was reset) falls back to the player's own
+		if (!PlayerSkins.IsUnlocked(GuiOptions.playerSkin))
+		{
+			GuiOptions.playerSkin = 0;
+			GuiOptions.Save();
+		}
 		if (GuiOptions.playerSkin != 0)
 		{
 			PlayerSkins.Apply(Owner, ref m_OriginalModel, GuiOptions.playerSkin);

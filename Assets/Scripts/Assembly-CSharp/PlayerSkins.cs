@@ -80,6 +80,15 @@ public static class PlayerSkins
 		// Class stats: perks and costs while this skin is worn (see SkinStats)
 		public SkinStats Stats = new SkinStats();
 
+		// Bonus cards (collectibles) the player must have found to use this skin
+		public int CardsRequired;
+
+		public Skin WithCards(int cards)
+		{
+			CardsRequired = cards;
+			return this;
+		}
+
 		public Skin WithStats(SkinStats stats)
 		{
 			Stats = stats;
@@ -182,6 +191,34 @@ public static class PlayerSkins
 		}
 	}
 
+	// ---- Unlocking ----------------------------------------------------------------------------
+	// Skins unlock with bonus cards (the collectibles hidden in the levels: 16 in the main game,
+	// 4 in the DLC). Each skin's CardsRequired is set with WithCards in the Skins list.
+
+	public const int TotalBonusCards = 20;
+
+	// Set by the main menu's "unlock all" debug switch, which also unlocks levels and extras
+	public static bool UnlockAll;
+
+	public static int CollectedBonusCards()
+	{
+		int count = 0;
+		for (int id = 1; id <= TotalBonusCards; id++)
+		{
+			if (InteractionObjectCollectible.CollectibleFound(id))
+			{
+				count++;
+			}
+		}
+		return count;
+	}
+
+	public static bool IsUnlocked(int index)
+	{
+		index = ClampIndex(index);
+		return index == 0 || UnlockAll || CollectedBonusCards() >= Skins[index].CardsRequired;
+	}
+
 	// The worn skin's stats (the saved choice; F8 / Select also update it)
 	public static SkinStats ActiveStats
 	{
@@ -267,38 +304,38 @@ public static class PlayerSkins
 
 	public static readonly Skin[] Skins = new Skin[]
 	{
-		Skin.FromPrefab("Default", null).WithStats(new SkinStats
+		Skin.FromPrefab("Default", null).WithCards(0).WithStats(new SkinStats
 		{
 			Perks = "BALANCED ALL-ROUNDER",
 			Flavour = "JOHN SLADE. NO TRICKS, NO WEAKNESSES."
 		}),
-		Skin.FromPrefab("Mutant", "enemies/EnemyMutant").WithStats(new SkinStats
+		Skin.FromPrefab("Mutant", "enemies/EnemyMutant").WithCards(2).WithStats(new SkinStats
 		{
 			Health = 1.25f, RegenRate = 1.3f, Speed = 0.9f,
 			Perks = "+25% HEALTH, FASTER HEALING", Costs = "-10% SPEED",
 			Flavour = "BRED IN THE DOCTOR'S TANKS TO SOAK UP PUNISHMENT."
 		}),
-		Skin.FromPrefab("Shielder", "enemies/EnemyShielder").WithStats(new SkinStats
+		Skin.FromPrefab("Shielder", "enemies/EnemyShielder").WithCards(4).WithStats(new SkinStats
 		{
 			DamageTaken = 0.75f, Speed = 1.1f, Health = 0.75f,
 			Perks = "TAKES 25% LESS DAMAGE, +10% SPEED", Costs = "-25% HEALTH",
 			Flavour = "LIGHT ARMOUR, QUICK FEET. LETS THE PLATING DO THE WORK."
 		}),
-		Skin.FromPrefab("Elite", "enemies/EnemyElite").WithStats(new SkinStats
+		Skin.FromPrefab("Elite", "enemies/EnemyElite").WithCards(6).WithStats(new SkinStats
 		{
 			DamageDealt = 1.15f, Health = 0.85f,
 			StartWeapons = new E_WeaponType[1] { E_WeaponType.GrenadeLauncher },
 			Perks = "+15% DAMAGE, STARTS WITH GRENADE LAUNCHER", Costs = "-15% HEALTH",
 			Flavour = "THE DOCTOR'S BEST SOLDIERS. HIT HARD, NEVER HOLD BACK."
 		}),
-		Skin.FromPrefab("Heavy", "enemies/EnemyHeavy").WithStats(new SkinStats
+		Skin.FromPrefab("Heavy", "enemies/EnemyHeavy").WithCards(9).WithStats(new SkinStats
 		{
 			Health = 1.4f, AmmoCapacity = 1.5f, Speed = 0.8f, Reload = 1.6f,
 			StartWeapons = new E_WeaponType[1] { E_WeaponType.Gatling },
 			Perks = "+40% HEALTH, +50% AMMO, STARTS WITH GATLING", Costs = "-20% SPEED, MUCH SLOWER RELOAD",
 			Flavour = "A WALKING ARSENAL. SLOW TO MOVE, SLOWER TO STOP."
 		}),
-		Skin.FromPrefab("Scientist", "enemies/EnemyScientist").WithStats(new SkinStats
+		Skin.FromPrefab("Scientist", "enemies/EnemyScientist").WithCards(12).WithStats(new SkinStats
 		{
 			Reload = 0.65f, RegenDelay = 0.6f, Health = 0.8f, DamageDealt = 0.9f, Dispersion = 1.25f,
 			StartWeapons = new E_WeaponType[1] { E_WeaponType.PlasmaRifle },
@@ -313,7 +350,7 @@ public static class PlayerSkins
 			"Rshoulder", "Rthigh", "Lcalf", "Lfoot", "Lforearm", "Lthumb", "Lwrist", "Lfingers", "Rcalf", "Rfoot",
 			"Rforearm", "Rthumb", "Rwrist", "Rfingers", "face_jaw"
 		}, new string[2] { "face_jaw", "head" }).WithBoneScales("head", 1.1f) // bigger head evens out her head/shoulder ratio
-		.WithStats(new SkinStats
+		.WithCards(15).WithStats(new SkinStats
 		{
 			Speed = 1.07f, Roll = 1.25f, RegenRate = 0.75f,
 			Perks = "+7% SPEED, LONGER ROLL", Costs = "SLOWER HEALING",
@@ -322,7 +359,7 @@ public static class PlayerSkins
 		// Dr Simon's mechanical body (the level 5 boss; "MongoMan" / Enemy_MinibossL05 in the game's
 		// files), skinned in Blender to the player's skeleton from the parts kit (Tools > Skins >
 		// Export MongoMan for Blender). Uses the boss's own materials. The card shows "DR SIMON".
-		Skin.FromModel("Dr Simon", "skins/MongoMan", "enemies/Enemy_MinibossL05").WithStats(new SkinStats
+		Skin.FromModel("Dr Simon", "skins/MongoMan", "enemies/Enemy_MinibossL05").WithCards(18).WithStats(new SkinStats
 		{
 			Health = 1.3f, Speed = 1.1f, DamageTaken = 0.8f, ExplosiveDamageTaken = 0.5f, Reload = 1.35f, Dispersion = 1.3f,
 			Perks = "+30% HEALTH, +10% SPEED, -20% DAMAGE TAKEN, HALF FROM EXPLOSIONS", Costs = "SLOWER RELOAD, LESS ACCURATE",

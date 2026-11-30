@@ -219,6 +219,17 @@ public class GuiMainMenu : MonoBehaviour
 
 	private GUIBase_Label[] m_SkinLabels = new GUIBase_Label[0];
 
+	// Each locked card's cost: a large dark grey number drawn behind the name (Cards_Label, widget
+	// layer 2, under the name's layer 3); hidden once the skin is unlocked
+	private GUIBase_Label[] m_SkinCardLabels = new GUIBase_Label[0];
+
+	// "BONUS CARDS: XX/20", top right of the window
+	private GUIBase_Label m_SkinCardsCountLabel;
+
+	private static readonly Color s_SkinLockedColor = new Color(0.6f, 0.6f, 0.6f, 1f);
+
+	private static readonly Color s_SkinCostColor = new Color(0.32f, 0.32f, 0.32f, 1f);
+
 	// Bottom line of the skins screen (Hint_Label): the highlighted skin's class stats and flavour,
 	// or its original note while Back is highlighted
 	private GUIBase_Label m_SkinHintLabel;
@@ -434,11 +445,12 @@ public class GuiMainMenu : MonoBehaviour
 		}
 		if ((bool)title)
 		{
-			title.SetNewText("PLAYER SKINS / CHOOSE A LOOK FOR YOUR NEXT RUN");
+			title.SetNewText("SKINS");
 		}
 		int count = Mathf.Min(PlayerSkins.Skins.Length, maxSkinButtons);
 		m_SkinButtons = new GUIBase_Button[count];
 		m_SkinLabels = new GUIBase_Label[count];
+		m_SkinCardLabels = new GUIBase_Label[count];
 		for (int i = 0; i < maxSkinButtons; i++)
 		{
 			string buttonName = string.Format("Skin{0:00}_Button", i + 1);
@@ -454,13 +466,31 @@ public class GuiMainMenu : MonoBehaviour
 			});
 			if ((bool)m_SkinButtons[i])
 			{
-				// All skins are selectable for now (the cards were copied from the Extras bonus cards,
-				// which start locked until collected)
+				// Locked skins stay enabled so they can still be highlighted and show their details;
+				// OnTouchButtonSkin refuses to select them and UpdateSkinButtons greys them out.
+				// (The cards were copied from the Extras bonus cards, which start disabled.)
 				m_SkinButtons[i].SetDisabled(false);
-				m_SkinLabels[i] = m_SkinButtons[i].GetComponentInChildren<GUIBase_Label>();
+				foreach (GUIBase_Label cardLabel in m_SkinButtons[i].GetComponentsInChildren<GUIBase_Label>(true))
+				{
+					if (cardLabel.name == "Cards_Label")
+					{
+						m_SkinCardLabels[i] = cardLabel;
+					}
+					else if (m_SkinLabels[i] == null)
+					{
+						m_SkinLabels[i] = cardLabel; // Enabled_Label: the skin's name
+					}
+				}
 			}
 		}
 		GuiBaseUtils.RegisterButtonDelegate(m_LayoutSkins, s_ButtonBackName, null, OnTouchMoreGamesBack);
+		foreach (GUIBase_Label label in m_LayoutSkins.GetComponentsInChildren<GUIBase_Label>(true))
+		{
+			if (label.name == "Cards_Count_Label")
+			{
+				m_SkinCardsCountLabel = label;
+			}
+		}
 		foreach (GUIBase_Label label in m_LayoutSkins.GetComponentsInChildren<GUIBase_Label>(true))
 		{
 			if (label.name == "Hint_Label")
@@ -504,17 +534,52 @@ public class GuiMainMenu : MonoBehaviour
 
 	// Card labels: "DEFAULT", "MUTANT", ... with the chosen skin marked "> MUTANT <". The labels use
 	// the footer text size (set in MainMenuBackground.unity), so names stay short enough to fit.
+	// Each card: the skin's name (marked "> NAME <" when worn); locked cards are greyed out with
+	// the bonus cards they need shown large behind the name. Plus the collected count, top right.
 	private void UpdateSkinButtons()
 	{
 		int current = PlayerSkins.ClampIndex(GuiOptions.playerSkin);
+		int collected = PlayerSkins.CollectedBonusCards();
 		for (int i = 0; i < m_SkinLabels.Length; i++)
 		{
-			if (m_SkinLabels[i] == null)
+			bool unlocked = PlayerSkins.IsUnlocked(i);
+			Color color = unlocked ? Color.white : s_SkinLockedColor;
+			if (m_SkinLabels[i] != null)
 			{
-				continue;
+				string text = PlayerSkins.Skins[i].Name.ToUpper();
+				m_SkinLabels[i].SetNewText((i == current) ? ("> " + text + " <") : text);
+				SetLabelColor(m_SkinLabels[i], color);
 			}
-			string text = PlayerSkins.Skins[i].Name.ToUpper();
-			m_SkinLabels[i].SetNewText((i == current) ? ("> " + text + " <") : text);
+			if (m_SkinCardLabels[i] != null)
+			{
+				m_SkinCardLabels[i].SetNewText(PlayerSkins.Skins[i].CardsRequired.ToString());
+				SetLabelColor(m_SkinCardLabels[i], s_SkinCostColor);
+				// The cost isn't one of the button's own state labels, so it's shown here: on the
+				// next layout show, and straight away if the screen is already up
+				GUIBase_Widget costWidget = m_SkinCardLabels[i].GetComponent<GUIBase_Widget>();
+				if (costWidget != null)
+				{
+					costWidget.m_VisibleOnLayoutShow = !unlocked;
+					if (m_LayoutSkins != null && m_LayoutSkins.IsVisible())
+					{
+						costWidget.ShowImmediate(!unlocked, false);
+					}
+				}
+			}
+		}
+		if (m_SkinCardsCountLabel != null)
+		{
+			m_SkinCardsCountLabel.SetNewText("BONUS CARDS: " + collected + "/" + PlayerSkins.TotalBonusCards);
+		}
+	}
+
+	private static void SetLabelColor(GUIBase_Label label, Color color)
+	{
+		GUIBase_Widget labelWidget = label.GetComponent<GUIBase_Widget>();
+		if (labelWidget != null)
+		{
+			labelWidget.m_Color = color;
+			labelWidget.SetModify();
 		}
 	}
 
@@ -533,7 +598,22 @@ public class GuiMainMenu : MonoBehaviour
 		{
 			return;
 		}
-		string text = (skin >= 0 && skin < PlayerSkins.Skins.Length) ? PlayerSkins.Skins[skin].Stats.Description : m_SkinHintDefault;
+		string text = m_SkinHintDefault;
+		if (skin >= 0 && skin < PlayerSkins.Skins.Length)
+		{
+			// Header: name, and whether it's worn or what it takes to unlock
+			PlayerSkins.Skin info = PlayerSkins.Skins[skin];
+			string header = info.Name.ToUpper();
+			if (!PlayerSkins.IsUnlocked(skin))
+			{
+				header += " - LOCKED: COLLECT " + info.CardsRequired + " BONUS CARDS";
+			}
+			else if (skin == PlayerSkins.ClampIndex(GuiOptions.playerSkin))
+			{
+				header += " - SELECTED";
+			}
+			text = header + "\n" + info.Stats.Description;
+		}
 		text = WrapSkinHint(text);
 		m_SkinHintLabel.SetNewText(text);
 		// Grow upward: keep the bottom line where the original single line was
@@ -609,10 +689,15 @@ public class GuiMainMenu : MonoBehaviour
 		{
 			return;
 		}
-		ShowSkinInfo(skin);
+		if (!PlayerSkins.IsUnlocked(skin))
+		{
+			ShowSkinInfo(skin); // locked: show what it needs, but don't select it
+			return;
+		}
 		GuiOptions.playerSkin = PlayerSkins.ClampIndex(skin);
 		GuiOptions.Save();
 		UpdateSkinButtons();
+		ShowSkinInfo(skin);
 	}
 
 	private void RegisterLevelDelegates()
@@ -753,6 +838,8 @@ public class GuiMainMenu : MonoBehaviour
 		bool flag = (bool)m_UnlockAllLevels && m_UnlockAllLevels.GetValue();
 		UnlockLevels(flag);
 		UnlockExtras(flag);
+		PlayerSkins.UnlockAll = flag;
+		UpdateSkinButtons();
 	}
 
 	private void ChangeState(E_MenuState newState)

@@ -181,6 +181,14 @@ public class GUIBase_Label : GUIBase_Callback
 
 	private void CustomInit()
 	{
+		// A label without a usable font would throw while laying out its text; report which one
+		// instead (added while tracking down a missing font on the skins screen)
+		if (font == null || (!useFontEx && m_Font.m_FontDscr == null))
+		{
+			Debug.LogWarning("GUIBase_Label has no usable font: " + DebugUtils.GetFullName(base.gameObject) + " (text: " + text + ")");
+			m_CustomInitCalled = true;
+			return;
+		}
 		if (IsDataRegenerationNeaded())
 		{
 			m_Widget.HACK_Label_RemoveSprite();
