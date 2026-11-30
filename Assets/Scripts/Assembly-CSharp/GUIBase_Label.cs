@@ -436,7 +436,10 @@ public class GUIBase_Label : GUIBase_Callback
 
 	public Vector3 GetLeftUpPos(GUIBase_Widget inWidget)
 	{
-		Vector3 position = base.transform.position;
+		// Lay the letters out around the widget's original position: GUIUpdate adds the offset
+		// from there to wherever the label is now. (Using the current position counted a moved
+		// label's offset twice, so text set after moving it landed in the wrong place.)
+		Vector3 position = (inWidget != null && inWidget.HasOrigPos) ? inWidget.OrigPos : base.transform.position;
 		Vector3 lossyScale = base.transform.lossyScale;
 		Vector3 vector = new Vector3(inWidget.GetWidth() * lossyScale.x, inWidget.GetHeight() * lossyScale.y, 0f);
 		Vector3 result = position;

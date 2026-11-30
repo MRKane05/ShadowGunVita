@@ -248,6 +248,17 @@ public class GuiMainMenu : MonoBehaviour
 
 	private const int SkinHintMaxLines = 5;
 
+	// Lower half of the skins window: the skin's picture on the left (SkinPic_01..08 in
+	// MainMenuBackground.unity, using the Extras bonus card art) and the description to its right,
+	// its first line level with the picture's top. The text is placed from the picture's and the
+	// last card column's actual positions, so moving the pictures in the scene moves it too.
+	private const float SkinHintGap = 40f; // between the picture and the text (layout pixels)
+
+	// The skin pictures, one per card, in card order; only the highlighted skin's is shown
+	private GUIBase_Widget[] m_SkinPictures = new GUIBase_Widget[0];
+
+	private static readonly Color s_SkinPictureLockedColor = new Color(0.4f, 0.4f, 0.4f, 1f);
+
 	public AudioSource m_MenuMusic;
 
 	private float m_MusicVolume = 1f;
@@ -491,26 +502,25 @@ public class GuiMainMenu : MonoBehaviour
 				m_SkinCardsCountLabel = label;
 			}
 		}
+		m_SkinPictures = new GUIBase_Widget[count];
+		for (int i = 0; i < count; i++)
+		{
+			m_SkinPictures[i] = m_LayoutSkins.GetWidget(string.Format("SkinPic_{0:00}", i + 1), false);
+		}
+		PlaceSkinHint();
 		foreach (GUIBase_Label label in m_LayoutSkins.GetComponentsInChildren<GUIBase_Label>(true))
 		{
 			if (label.name == "Hint_Label")
 			{
 				m_SkinHintLabel = label;
 				m_SkinHintDefault = label.text;
-				m_SkinHintPosition = label.transform.localPosition;
 				GUIBase_Widget hintWidget = label.GetComponent<GUIBase_Widget>();
 				m_SkinHintLineHeight = (hintWidget != null) ? hintWidget.m_Height : 0f;
 				m_SkinHintLineTextHeight = Mathf.Max(0.0001f, label.textSize.y);
-				// The card grid spans the window's width: lines may run from the left edge of the
-				// first card column to the right edge of the last (in the label's own units)
-				m_SkinHintMaxWidth = label.textSize.x * 1.5f;
-				if (m_SkinButtons.Length >= 4 && m_SkinButtons[0] != null && m_SkinButtons[3] != null)
-				{
-					float left = label.transform.InverseTransformPoint(m_SkinButtons[0].transform.position).x;
-					float right = label.transform.InverseTransformPoint(m_SkinButtons[3].transform.position).x;
-					float columns = Mathf.Abs(right - left);
-					m_SkinHintMaxWidth = columns + columns / 3f * 0.85f; // plus about one card's width
-				}
+				// Anchored at its top-left corner, so it grows downward from where it's placed
+				label.m_AnchorPoint = TextAnchor.UpperLeft;
+				m_SkinHintPosition = label.transform.position;
+				m_SkinHintMaxWidth = label.textSize.x * 1.3f; // replaced by PlaceSkinHint
 				break;
 			}
 		}
@@ -598,6 +608,7 @@ public class GuiMainMenu : MonoBehaviour
 		{
 			return;
 		}
+		ShowSkinPicture((skin >= 0) ? skin : PlayerSkins.ClampIndex(GuiOptions.playerSkin));
 		string text = m_SkinHintDefault;
 		if (skin >= 0 && skin < PlayerSkins.Skins.Length)
 		{
@@ -614,14 +625,74 @@ public class GuiMainMenu : MonoBehaviour
 			}
 			text = header + "\n" + info.Stats.Description;
 		}
+		PlaceSkinHint();
 		text = WrapSkinHint(text);
 		m_SkinHintLabel.SetNewText(text);
-		// Grow upward: keep the bottom line where the original single line was
-		float extraLines = m_SkinHintLabel.textSize.y / m_SkinHintLineTextHeight - 1f;
-		Vector3 position = m_SkinHintPosition;
-		position.y -= extraLines * m_SkinHintLineHeight * 0.5f * m_SkinHintLabel.transform.localScale.y;
-		m_SkinHintLabel.transform.localPosition = position;
-		m_SkinHintLabel.SetNewText(text); // regenerate at the new position
+	}
+
+	// Puts the hint's top-left corner just right of the picture, level with its top, and lets lines
+	// run to the right edge of the last card column. Worked out in world space from the widgets
+	// themselves (GUI y runs downward), so it follows the scene layout.
+	private void PlaceSkinHint()
+	{
+		if (m_SkinHintLabel == null)
+		{
+			return;
+		}
+		GUIBase_Widget picture = null;
+		foreach (GUIBase_Widget p in m_SkinPictures)
+		{
+			if (p != null)
+			{
+				picture = p;
+				break;
+			}
+		}
+		Transform label = m_SkinHintLabel.transform;
+		float scale = Mathf.Max(0.0001f, label.lossyScale.x);
+		float layoutUnit = label.lossyScale.x / Mathf.Max(0.0001f, label.localScale.x); // world units per layout pixel
+		if (picture == null)
+		{
+			label.position = m_SkinHintPosition;
+			return;
+		}
+		Vector3 centre = picture.transform.position;
+		Vector3 size = new Vector3(picture.m_Width * picture.transform.lossyScale.x, picture.m_Height * picture.transform.lossyScale.y, 0f);
+		Vector3 topLeft = new Vector3(centre.x + size.x * 0.5f + SkinHintGap * layoutUnit, centre.y - size.y * 0.5f, label.position.z);
+		float right = topLeft.x + 1000f * layoutUnit;
+		if (m_SkinButtons.Length >= 4 && m_SkinButtons[3] != null)
+		{
+			GUIBase_Widget lastCard = m_SkinButtons[3].GetComponent<GUIBase_Widget>();
+			Transform card = m_SkinButtons[3].transform;
+			right = card.position.x + ((lastCard != null) ? (lastCard.m_Width * card.lossyScale.x * 0.5f) : 0f);
+		}
+		label.position = topLeft;
+		m_SkinHintMaxWidth = Mathf.Max(100f, (right - topLeft.x) / scale);
+	}
+
+	// Shows the picture for 'skin' (greyed out while locked) and hides the others
+	private void ShowSkinPicture(int skin)
+	{
+		bool layoutVisible = m_LayoutSkins != null && m_LayoutSkins.IsVisible();
+		for (int i = 0; i < m_SkinPictures.Length; i++)
+		{
+			GUIBase_Widget picture = m_SkinPictures[i];
+			if (picture == null)
+			{
+				continue;
+			}
+			bool show = i == skin;
+			if (show)
+			{
+				picture.m_Color = PlayerSkins.IsUnlocked(i) ? Color.white : s_SkinPictureLockedColor;
+				picture.SetModify();
+			}
+			picture.m_VisibleOnLayoutShow = show;
+			if (layoutVisible)
+			{
+				picture.ShowImmediate(show, false);
+			}
+		}
 	}
 
 	// Word-wraps the hint to the window's width (measured with the label's own font), keeping its

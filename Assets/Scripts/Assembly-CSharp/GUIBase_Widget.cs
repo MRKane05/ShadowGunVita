@@ -59,6 +59,27 @@ public class GUIBase_Widget : MonoBehaviour
 
 	private Vector3 m_OrigPos = default(Vector3);
 
+	private bool m_OrigPosSet;
+
+	// Where the widget was when its sprites were first built. GUIUpdate draws every sprite offset by
+	// (current position - OrigPos), so sprites built later (a label's letters) must be laid out
+	// around OrigPos too, not the current position, or a moved label is offset twice.
+	public bool HasOrigPos
+	{
+		get
+		{
+			return m_OrigPosSet;
+		}
+	}
+
+	public Vector3 OrigPos
+	{
+		get
+		{
+			return m_OrigPos;
+		}
+	}
+
 	private bool m_IsVisible;
 
 	private GUIBase_Callback m_Callback;
@@ -253,6 +274,7 @@ public class GUIBase_Widget : MonoBehaviour
 			Vector3 lossyScale = base.gameObject.transform.lossyScale;
 			Vector3 eulerAngles = base.gameObject.transform.eulerAngles;
 			m_OrigPos = base.gameObject.transform.position;
+			m_OrigPosSet = true;
 			int width = texture.width;
 			int height = texture.height;
 			int texU = (int)((float)width * m_InTexPos.x);

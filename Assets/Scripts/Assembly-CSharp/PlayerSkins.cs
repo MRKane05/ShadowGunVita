@@ -335,12 +335,13 @@ public static class PlayerSkins
 			Perks = "+40% HEALTH, +50% AMMO, STARTS WITH GATLING", Costs = "-20% SPEED, MUCH SLOWER RELOAD",
 			Flavour = "A WALKING ARSENAL. SLOW TO MOVE, SLOWER TO STOP."
 		}),
-		Skin.FromPrefab("Scientist", "enemies/EnemyScientist").WithCards(12).WithStats(new SkinStats
+		// "EnemyScientist" in the game files, but the model is a Toltech R.A.T.S. mercenary
+		Skin.FromPrefab("R.A.T.S.", "enemies/EnemyScientist").WithCards(12).WithStats(new SkinStats
 		{
 			Reload = 0.65f, RegenDelay = 0.6f, Health = 0.8f, DamageDealt = 0.9f, Dispersion = 1.25f,
 			StartWeapons = new E_WeaponType[1] { E_WeaponType.PlasmaRifle },
 			Perks = "35% FASTER RELOAD, HEALS SOONER, STARTS WITH PLASMA RIFLE", Costs = "-20% HEALTH, -10% DAMAGE, LESS ACCURATE",
-			Flavour = "KNOWS HIS WAY AROUND THE LAB BETTER THAN THE BATTLEFIELD."
+			Flavour = "TOLTECH HIRED GUN. QUICK TO RELOAD, QUICKER TO SPRAY AND PRAY."
 		}),
 		// Sara only exists in level_14_dlc's scene, so her mesh and material live in Resources/skins.
 		// Bone order taken from her SkinnedMeshRenderer in level_14_dlc; face_jaw is extra.
