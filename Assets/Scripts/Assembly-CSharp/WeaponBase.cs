@@ -364,6 +364,22 @@ public abstract class WeaponBase : MonoBehaviour
 		Busy = Time.timeSinceLevelLoad + busyTime;
 	}
 
+	// Busy for at least busyTime from now (never shortens a longer busy time, such as a reload)
+	public void SetBusyAtLeast(float busyTime)
+	{
+		Busy = Mathf.Max(Busy, Time.timeSinceLevelLoad + busyTime);
+	}
+
+	private float m_ReloadEndTime;
+
+	public bool IsReloading
+	{
+		get
+		{
+			return Time.timeSinceLevelLoad < m_ReloadEndTime;
+		}
+	}
+
 	public void Initialize(E_WeaponType type, E_ProjectileType projType)
 	{
 		WeaponType = type;
@@ -545,6 +561,7 @@ public abstract class WeaponBase : MonoBehaviour
 		PlayerSkins.SkinStats stats = PlayerStats;
 		float reloadMul = (stats == null) ? 1f : Mathf.Max(0.1f, stats.Reload);
 		SetBusy(TimeReload * reloadMul);
+		m_ReloadEndTime = Time.timeSinceLevelLoad + TimeReload * reloadMul;
 		if (IsHeldByPlayer)
 		{
 			// Play the reload animation at the matching speed (it's re-set each reload, so a skin

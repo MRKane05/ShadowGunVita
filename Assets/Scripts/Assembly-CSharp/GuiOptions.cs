@@ -57,6 +57,38 @@ public class GuiOptions
 	// Index into PlayerSkins.Skins (0 = the player's own model)
 	public static int playerSkin = 0;
 
+	// Frame rate cap, chosen on the Sounds page of the options (FrameRate_Enum):
+	// 0 = 30 fps (the original game's setting), 1 = 60 fps, 2 = uncapped
+	public const int FrameRate30 = 0;
+
+	public const int FrameRate60 = 1;
+
+	public const int FrameRateUncapped = 2;
+
+	public static int frameRateCap = FrameRate30;
+
+	// Applies frameRateCap with Unity's vsync: every second refresh (30 fps on the Vita's 60 Hz
+	// screen), every refresh (60 fps), or no vsync and no target (as fast as it can render; may
+	// show tearing). targetFrameRate is set to match for platforms that don't honour vsync.
+	public static void ApplyFrameRate()
+	{
+		switch (frameRateCap)
+		{
+		case FrameRate60:
+			QualitySettings.vSyncCount = 1;
+			Application.targetFrameRate = 60;
+			break;
+		case FrameRateUncapped:
+			QualitySettings.vSyncCount = 0;
+			Application.targetFrameRate = -1;
+			break;
+		default:
+			QualitySettings.vSyncCount = 2;
+			Application.targetFrameRate = 30;
+			break;
+		}
+	}
+
 	public static E_ControlScheme m_ControlScheme = E_ControlScheme.Scheme1;
 
 	public static float ListenerVolume = 1f;
@@ -131,6 +163,8 @@ public class GuiOptions
 		invertYAxis = DefaultInvertYAxis;
 		leftHandSticks = DefaultLeftHandSticks;
 		playerSkin = 0;
+		frameRateCap = FrameRate30;
+		ApplyFrameRate();
 		m_ControlScheme = DefaultScheme;
 		m_XperiaPad = DefaultXperiPad;
 		SetLanguage(DefaultLanguage);
@@ -171,6 +205,7 @@ public class GuiOptions
 		PlayerPrefs.SetInt("OptionsLeftHandAiming", leftHandAiming ? 1 : 0);
 		PlayerPrefs.SetInt("OptionsLeftHandSticks", leftHandSticks ? 1 : 0);
 		PlayerPrefs.SetInt("OptionsPlayerSkin", playerSkin);
+		PlayerPrefs.SetInt("OptionsFrameRateCap", frameRateCap);
 		PlayerPrefs.SetInt("OptionsControlScheme", (int)m_ControlScheme);
 		PlayerPrefs.SetInt("OptionsLanguage", (int)m_Language);
 		PlayerPrefs.SetInt("OptionsXperiaViewPad", (int)m_XperiaPad);
@@ -198,6 +233,8 @@ public class GuiOptions
 		leftHandAiming = PlayerPrefs.GetInt("OptionsLeftHandAiming", DefaultLeftHandAiming ? 1 : 0) != 0;
 		leftHandSticks = PlayerPrefs.GetInt("OptionsLeftHandSticks", DefaultLeftHandSticks ? 1 : 0) != 0;
 		playerSkin = PlayerSkins.ClampIndex(PlayerPrefs.GetInt("OptionsPlayerSkin", 0));
+		frameRateCap = Mathf.Clamp(PlayerPrefs.GetInt("OptionsFrameRateCap", FrameRate30), FrameRate30, FrameRateUncapped);
+		ApplyFrameRate();
 		m_ControlScheme = (E_ControlScheme)PlayerPrefs.GetInt("OptionsControlScheme", (int)DefaultScheme);
 		SetLanguage((E_Language)PlayerPrefs.GetInt("OptionsLanguage", (int)DefaultLanguage));
 		m_XperiaPad = (E_XperiPad)PlayerPrefs.GetInt("OptionsXperiaViewPad", (int)DefaultXperiPad);

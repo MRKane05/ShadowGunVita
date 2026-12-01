@@ -708,6 +708,10 @@ public class AgentHuman : Agent, IProjectileHitReceiver
 		else
 		{
 			WorldState.SetWSProperty(E_PropKey.Event, E_EventTypes.Died);
+			// Switch the body's collisions off as soon as it dies, whatever animation state handles the
+			// death (the death states do this too, but not every route through them did). They come
+			// back on when the agent is reused (ResetAgent -> EnableCollisions).
+			DisableCollisions();
 			if (!IsPlayer)
 			{
 				StartCoroutine(DieFadeOut(2f));
@@ -984,6 +988,10 @@ public class AgentHuman : Agent, IProjectileHitReceiver
 
 	public bool CanFire()
 	{
+		if (!IsAlive)
+		{
+			return false;
+		}
 		if (BlackBoard.BusyAction)
 		{
 			return false;

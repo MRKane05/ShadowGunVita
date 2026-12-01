@@ -219,6 +219,9 @@ public class AnimStateKnockdown : AnimState
 		ActionDeath.SetSuccess();
 		State = E_State.Death;
 		Owner.BlackBoard.MotionType = E_MotionType.Death;
+		// Collisions are only switched off once the knockdown reaches its loop, so an agent killed
+		// while still falling kept its collision capsule and left a solid, invisible body behind
+		Owner.DisableCollisions();
 	}
 
 	private void InitializeKnockdownUp()

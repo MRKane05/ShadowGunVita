@@ -45,10 +45,22 @@ public class TextDatabase : ScriptableObject
 		}
 	}
 
+	// Tutorial texts (99xxxxx) can have a left-handed version 100 IDs higher (in Texts_gpad), used
+	// while the Left handed option swaps the sticks and shoulder buttons
+	public const int TutorialTextFirst = 9900000;
+
+	public const int TutorialTextLast = 9999999;
+
+	public const int LeftHandedTextOffset = 100;
+
 	public string this[int i]
 	{
 		get
 		{
+			if (GuiOptions.leftHandSticks && i >= TutorialTextFirst && i <= TutorialTextLast && _DataBase.ContainsKey(i + LeftHandedTextOffset))
+			{
+				return _DataBase[i + LeftHandedTextOffset].m_Text;
+			}
 			if (_DataBase.ContainsKey(i))
 			{
 				return _DataBase[i].m_Text;

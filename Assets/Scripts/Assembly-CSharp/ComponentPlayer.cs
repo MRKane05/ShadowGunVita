@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using Random = UnityEngine.Random;
@@ -222,6 +223,8 @@ public class ComponentPlayer : MonoBehaviour
 
 	private void Deactivate()
 	{
+		StopCoroutine("KickRoutine");
+		ReleaseKick();
 		UseMode = false;
 		AgentActionRoll = null;
 	}
@@ -232,7 +235,7 @@ public class ComponentPlayer : MonoBehaviour
 		// Skin test: F8 in the editor, or Select on the Vita, cycles the player skins and saves the
 		// choice for later levels. Select is otherwise unused in game. Vita builds can't be debug
 		// builds, so this is active in every Vita build until removed.
-		if ((Application.isEditor && Input.GetKeyDown(KeyCode.F8)) || (VitaInput.IsVita && Input.GetKeyDown(VitaInput.BTN_SELECT)))
+		if ((Application.isEditor && Input.GetKeyDown(KeyCode.F8))) //|| (VitaInput.IsVita && Input.GetKeyDown(VitaInput.BTN_SELECT)))
 		{
 			int next = (GuiOptions.playerSkin + 1) % PlayerSkins.Skins.Length;
 			if (PlayerSkins.Apply(Owner, ref m_OriginalModel, next))
@@ -260,6 +263,12 @@ public class ComponentPlayer : MonoBehaviour
 			AgentActionRoll = null;
 		}
 		Controls.Update();
+		// A button handled in Controls.Update can hold the player (the kick): don't send a move order
+		// in the same frame, it would cut the new animation off straight away
+		if (Owner.BlackBoard.Stop)
+		{
+			return;
+		}
 		if (!Owner.IsAlive || Camera.main == null)
 		{
 			return;
@@ -457,6 +466,243 @@ public class ComponentPlayer : MonoBehaviour
 		if (weapon.LastReloadTime < start)
 		{
 			animation.Blend(clip, 0f, 0.15f);
+		}
+	}
+
+	// ---- Kick ------------------------------------------------------------------------------------
+	// A short-range snap attack on Circle (V on a keyboard), using the player's unused "Kick"
+	// animation. Only while standing (not in cover, rolling, reloading, using or changing weapon).
+	// It does a little damage and staggers the enemies in front of the player, cutting off their
+	// attack for a moment and pushing them back; heavier enemies resist. Shielders and Elites get
+	// their critical reaction (the Shielder drops its shield cover, the Elite loses its energy
+	// shield), which opens their defence. Tuning values are below.
+	public string KickAnim = "Kick";
+
+	public float KickDamage = 0f; // 0 = one SMG bullet's damage
+
+	public float KickRange = 2f; // metres in front of the player
+
+	public float KickHalfAngle = 55f; // degrees either side of where the player faces
+
+	public float KickHitTime = 0.3f; // seconds into the animation when the kick lands
+
+	public float KickDuration = 0.7f; // seconds the player is held in the kick
+
+	public float KickCooldown = 1f;
+
+	public float KickStunTime = 1f; // how long a staggered enemy can't shoot
+
+	public float KickPush = 1f; // knockback in metres for light enemies (scaled down for heavier ones)
+
+	private float m_NextKickTime;
+
+	private bool m_KickHoldingStop;
+
+	public bool CanKick()
+	{
+		if (!Owner.IsAlive || Owner.BlackBoard.Stop || Owner.BlackBoard.ComlinkOn || Owner.BlackBoard.BusyAction)
+		{
+			return false;
+		}
+		if (Owner.IsInCover || Owner.IsEnteringToCover || UseMode || AgentActionRoll != null || Time.timeSinceLevelLoad < m_NextKickTime)
+		{
+			return false;
+		}
+		E_MotionType motion = Owner.BlackBoard.MotionType;
+		if (motion != E_MotionType.None && motion != E_MotionType.Walk && motion != E_MotionType.Run)
+		{
+			return false;
+		}
+		WeaponBase weapon = Owner.WeaponComponent.GetCurrentWeapon();
+		return weapon == null || !weapon.IsReloading;
+	}
+
+	public void ActionKick()
+	{
+		if (!CanKick())
+		{
+			return;
+		}
+		Animation animation = GetComponent<Animation>();
+		if (animation == null || animation[KickAnim] == null)
+		{
+			Debug.LogWarning("[Kick] The player has no animation called " + KickAnim);
+			return;
+		}
+		m_NextKickTime = Time.timeSinceLevelLoad + KickCooldown;
+		Owner.BlackBoard.Desires.WeaponTriggerOn = false;
+		AgentActionPlayAnim action = AgentActionFactory.Create(AgentActionFactory.E_Type.PlayAnim) as AgentActionPlayAnim;
+		action.AnimName = KickAnim;
+		action.IgnoreInterrupts = true;
+		Owner.BlackBoard.ActionAdd(action);
+		// Hold the player in place for the kick (movement input would otherwise cut the animation)
+		if (!Owner.BlackBoard.Stop)
+		{
+			Owner.Stop(true);
+			m_KickHoldingStop = true;
+		}
+		StopCoroutine("KickRoutine");
+		StartCoroutine("KickRoutine");
+	}
+
+	private System.Collections.IEnumerator KickRoutine()
+	{
+		yield return new WaitForSeconds(KickHitTime);
+		if (Owner.IsAlive)
+		{
+			KickHit();
+		}
+		yield return new WaitForSeconds(Mathf.Max(0f, KickDuration - KickHitTime));
+		ReleaseKick();
+	}
+
+	private void ReleaseKick()
+	{
+		if (m_KickHoldingStop)
+		{
+			m_KickHoldingStop = false;
+			if (Owner.BlackBoard.Stop)
+			{
+				Owner.Stop(false);
+			}
+		}
+	}
+
+	private void KickHit()
+	{
+		if (Mission.Instance == null || Mission.Instance.CurrentGameZone == null)
+		{
+			return;
+		}
+		float damage = KickDamage;
+		if (damage <= 0f)
+		{
+			WeaponBase smg = Owner.WeaponComponent.GetWeapon(E_WeaponType.SMG);
+			damage = (smg != null) ? smg.Damage : 20f;
+		}
+		damage *= PlayerSkins.ActiveStats.DamageDealt;
+		Vector3 forward = Owner.Forward;
+		forward.y = 0f;
+		forward.Normalize();
+		List<Agent> enemies = Mission.Instance.CurrentGameZone.Enemies;
+		if (enemies == null)
+		{
+			return;
+		}
+		// Copy: damage can kill enemies and change the list
+		Agent[] targets = enemies.ToArray();
+		foreach (Agent agent in targets)
+		{
+			AgentHuman enemy = agent as AgentHuman;
+			if (enemy == null || !enemy.IsAlive || enemy.IsFriend(Owner))
+			{
+				continue;
+			}
+			Vector3 toEnemy = enemy.Position - Owner.Position;
+			toEnemy.y = 0f;
+			if (toEnemy.magnitude > KickRange || Vector3.Angle(forward, toEnemy) > KickHalfAngle)
+			{
+				continue;
+			}
+			Vector3 direction = (toEnemy.sqrMagnitude > 0.0001f) ? toEnemy.normalized : forward;
+			enemy.OnReceiveRangeDamage(Owner, damage, direction * 2f, E_WeaponType.None);
+			if (enemy.IsAlive)
+			{
+				StaggerEnemy(enemy, direction);
+			}
+		}
+	}
+
+	// How each enemy type reacts: chance of being staggered and how far it's pushed
+	private void StaggerEnemy(AgentHuman enemy, Vector3 direction)
+	{
+		float chance = 1f;
+		float push = KickPush;
+		bool critical = false;
+		if (enemy.GetComponent<ComponentEnemyShield>() != null)
+		{
+			critical = true; // drops its shield cover: the opening to get past it
+			push *= 0.4f;
+		}
+		else if (enemy.GetComponent<ComponentEnemyElite>() != null)
+		{
+			critical = true; // loses its energy shield for the reaction
+			chance = 0.5f;
+			push *= 0.5f;
+		}
+		else if (enemy.GetComponent<ComponentEnemyHeavy>() != null)
+		{
+			chance = 0.25f;
+			push *= 0.25f;
+		}
+		bool staggered = Random.value < chance;
+		if (staggered)
+		{
+			enemy.BlackBoard.Desires.WeaponTriggerOn = false;
+			WeaponBase weapon = (enemy.WeaponComponent != null) ? enemy.WeaponComponent.GetCurrentWeapon() : null;
+			if (weapon != null)
+			{
+				weapon.SetBusyAtLeast(KickStunTime);
+			}
+			if (critical)
+			{
+				// The same route the game uses when they take enough damage (their GOAP plays it)
+				enemy.WorldState.SetWSProperty(E_PropKey.CriticalInjury, true);
+			}
+			else
+			{
+				Animation enemyAnimation = enemy.GetComponent<Animation>();
+				string clip = "InjuryIdleFront1";
+				if (enemyAnimation != null && enemyAnimation[clip] != null)
+				{
+					AgentActionPlayAnim stagger = AgentActionFactory.Create(AgentActionFactory.E_Type.PlayAnim) as AgentActionPlayAnim;
+					stagger.AnimName = clip;
+					enemy.BlackBoard.ActionAdd(stagger);
+				}
+			}
+		}
+		else
+		{
+			push *= 0.5f; // shrugged it off, but still rocked back a little
+		}
+		if (push > 0.01f)
+		{
+			StartCoroutine(KnockBack(enemy, direction * push, 0.2f));
+		}
+	}
+
+	// Slides an enemy along the navmesh (so it can't be pushed through walls or off ledges)
+	private System.Collections.IEnumerator KnockBack(AgentHuman enemy, Vector3 offset, float time)
+	{
+		NavMeshHit hit;
+		Vector3 start = enemy.Position;
+		if (NavMesh.Raycast(start, start + offset, out hit, NavMesh.AllAreas))
+		{
+			offset = hit.position - start;
+			offset.y = 0f;
+		}
+		float elapsed = 0f;
+		Vector3 moved = Vector3.zero;
+		while (elapsed < time && enemy != null && enemy.IsAlive)
+		{
+			elapsed += Time.deltaTime;
+			Vector3 target = offset * Mathf.Clamp01(elapsed / time);
+			Vector3 step = target - moved;
+			moved = target;
+			NavMeshAgent agent = enemy.NavMeshAgent;
+			if (agent != null && agent.enabled && agent.isOnNavMesh)
+			{
+				agent.Move(step);
+				if (!agent.updatePosition)
+				{
+					enemy.Transform.position += step;
+				}
+			}
+			else
+			{
+				enemy.Transform.position += step;
+			}
+			yield return null;
 		}
 	}
 

@@ -458,7 +458,7 @@ public class Game : MonoBehaviour
 		_Instance = this;
 		UnityEngine.Object.DontDestroyOnLoad(this);
 		base.transform.parent = null;
-		Application.targetFrameRate = 30;
+		GuiOptions.ApplyFrameRate(); // was Application.targetFrameRate = 30; now the options' frame rate cap (default 30)
 		FlurryAndroid.enableAppCircle("com.madfingergames.Shadowgun");
 		FlurryAndroid.onStartSession("83CRZ8YKRT1E1RCH6TYV");
 		Screen.autorotateToPortrait = false;

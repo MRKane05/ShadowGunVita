@@ -11,8 +11,9 @@
 
 9901000		Use gamepad's left stick \n to control player movement.
 9902000		Use right stick to look around.
-9903000		Right trigger is for firing your weapon
-9903001		and to interact with objects in \n the world.
+9903000		Right trigger is for firing your weapon \n and to interact with objects in the world.
+9903001		Toggle weapon fire modes with Triangle.
+9903002		Kick to knock enemies back with Circle.
 9904000		Proceed to the control \n panel near lasers.
 
 #		Interactions
@@ -36,3 +37,12 @@
 9920000		And that's it. These are basic \n principles of the game.
 9930000		You can review controls \n by pausing the game
 9930001		and visiting help in game menu.
+
+#		Left-handed versions (shown instead of the ID 100 lower while the Left handed option is on;
+#		see TextDatabase): sticks and shoulder buttons are swapped
+
+9901100		Use gamepad's right stick \n to control player movement.
+9902100		Use left stick to look around.
+9903100		Left trigger is for firing your weapon \n and to interact with objects in the world.
+9906100		Stand close the icon \n and pull left trigger 
+9917101		and pull left trigger to shoot them.

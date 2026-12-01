@@ -114,14 +114,39 @@ public class InteractionObjectCollectible : InteractionObject
 			num = UseTime + 0.1f;
 		}
 		ShowMessage();
+		int cardsBefore = PlayerSkins.CollectedBonusCards();
 		SaveCollectible();
 		ReportCollectiblesProgress();
+		ShowSkinsUnlocked(cardsBefore, PlayerSkins.CollectedBonusCards());
 		Invoke("HideAfterInteraction", num);
 	}
 
 	private void ShowMessage()
 	{
 		GuiHUD.Instance.ShowMessageTimed(GuiHUD.E_HudMessageType.E_011_Collectible, textTimeout);
+	}
+
+	// Skins whose bonus card requirement this pickup reached get a "NEW SKIN UNLOCKED!" message
+	// after the collectible's own one
+	private void ShowSkinsUnlocked(int cardsBefore, int cardsAfter)
+	{
+		if (PlayerSkins.UnlockAll || cardsAfter <= cardsBefore || GuiHUD.Instance == null)
+		{
+			return;
+		}
+		string names = "";
+		for (int i = 1; i < PlayerSkins.Skins.Length; i++)
+		{
+			int needed = PlayerSkins.Skins[i].CardsRequired;
+			if (needed > cardsBefore && needed <= cardsAfter)
+			{
+				names += ((names.Length > 0) ? " AND " : "") + PlayerSkins.Skins[i].Name.ToUpper();
+			}
+		}
+		if (names.Length > 0)
+		{
+			GuiHUD.Instance.ShowSkinUnlockedMessage(names, textTimeout, textTimeout);
+		}
 	}
 
 	private void HideAfterInteraction()

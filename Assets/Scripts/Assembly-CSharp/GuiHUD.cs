@@ -106,7 +106,8 @@ public class GuiHUD : MonoBehaviour
 		E_318_Overheating = 57,
 		E_319_Escape = 58,
 		E_014_NewWeaponGatling = 59, // added: layout "14_NewWeaponGatling" (cloned from 13_NewWeaponPlasma)
-		COUNT = 60
+		E_015_SkinUnlocked = 60, // added: layout "15_SkinUnlocked" (cloned from 11_Collectible)
+		COUNT = 61
 	}
 
 	private const float hideControlsInactivityTime = 20f;
@@ -259,14 +260,14 @@ public class GuiHUD : MonoBehaviour
 
 	private E_CrosshairType m_CrosshairType;
 
-	private static string[] s_MessageName = new string[60]
+	private static string[] s_MessageName = new string[61]
 	{
 		"Death_Layout", "FailedSara_Layout", "01_GameLoaded", "02_Checkpoint", "03_PickedAmmoSMG", "04_PickedAmmoShotg", "05_PickedAmmoGrnd", "06_PickedAmmoRPG", "07_NewWeaponShotg", "08_NewWeaponGrnd",
 		"09_NewWeaponRPG", "10_SupplyCrate", "11_Collectible", "12_PickedAmmoPlasma", "13_NewWeaponPlasma", "101_DoorsUnlocked", "102_ElevatorActivated", "103_LadderActivated", "104_ExcavatorProgram", "105_Forcefield",
 		"106_TerminalMalfunction", "107_PowernodeRestarted", "108_PlatformActivated", "109_IgnitorDeactivated", "110_IgnitorActivated", "112_CargoPlatform", "113_CargoGate", "114_DeactivateMissile", "115_MissileDeactivated", "116_BulkheadOpened",
 		"117_PowerDeactivated", "118_CraneActivated", "201_TutorialHint01", "202_TutorialHint02", "203_TutorialHint03", "204_TutorialHint04", "205_TutorialHint05", "119_KeycardPickedUp", "120_FindKeycard", "300_ActivateBeacon",
 		"301_FindWayFacility", "302_Investigate", "303_FanBlock", "304_HotCircuit", "305_Pursue", "306_RestorePower", "307_ElevatorPower", "308_FindWayDestroy", "309_UnlockEject", "310_FirstUnitUnlock",
-		"311_FirstUnitEject", "312_SecondUnitUnlock", "313_SecondUnitEject", "314_ThirdUnitUnlock", "315_ThirdUnitEject", "316_FindWayEject", "317_InjectFuel", "318_Overheating", "319_Escape", "14_NewWeaponGatling"
+		"311_FirstUnitEject", "312_SecondUnitUnlock", "313_SecondUnitEject", "314_ThirdUnitUnlock", "315_ThirdUnitEject", "316_FindWayEject", "317_InjectFuel", "318_Overheating", "319_Escape", "14_NewWeaponGatling", "15_SkinUnlocked"
 	};
 
 	public E_HudMessageType m_ShowingMessage = E_HudMessageType.E_NONE;
@@ -1085,6 +1086,32 @@ public class GuiHUD : MonoBehaviour
 	public void ShowMessageTimed(E_HudMessageType message, float time)
 	{
 		StartCoroutine(_ShowMessageTimed(message, time));
+	}
+
+	// "NEW SKIN UNLOCKED!" with the skin names on the second line, shown after 'delay' seconds (so
+	// it follows the collectible's own message instead of cutting it off)
+	public void ShowSkinUnlockedMessage(string skinNames, float delay, float time)
+	{
+		StartCoroutine(_ShowSkinUnlockedMessage(skinNames, delay, time));
+	}
+
+	private IEnumerator _ShowSkinUnlockedMessage(string skinNames, float delay, float time)
+	{
+		yield return new WaitForSeconds(delay);
+		GUIBase_Layout layout = (m_LayoutMessage != null) ? m_LayoutMessage[(int)E_HudMessageType.E_015_SkinUnlocked] : null;
+		if (layout != null)
+		{
+			foreach (GUIBase_Label label in layout.GetComponentsInChildren<GUIBase_Label>(true))
+			{
+				if (label.name == "Label_UnlockedInMenu")
+				{
+					label.SetNewText(skinNames + " NOW AVAILABLE IN SKINS MENU");
+				}
+			}
+		}
+		ShowMessage(E_HudMessageType.E_015_SkinUnlocked, true);
+		yield return new WaitForSeconds(time);
+		ShowMessage(E_HudMessageType.E_015_SkinUnlocked, false);
 	}
 
 	private IEnumerator _ShowMessageTimed(E_HudMessageType message, float time)

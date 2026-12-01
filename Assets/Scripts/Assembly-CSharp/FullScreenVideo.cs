@@ -131,9 +131,13 @@ public static class FullScreenVideo
 	private const float MaxPlayTime = 260f;
 #endif
 
+	// Only deliberate presses skip: Start or Cross (X) on the Vita. Touches and other buttons are
+	// ignored, so waking a sleeping Vita by tapping the screen doesn't skip the intro. In the editor
+	// and on PC, Escape, Enter or Space stand in for Start / X.
 	private static bool Skipped()
 	{
-		return Input.anyKeyDown || Input.touchCount > 0;
+		return Input.GetKeyDown(VitaInput.BTN_START) || Input.GetKeyDown(VitaInput.BTN_CROSS)
+			|| Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space);
 	}
 
 #if UNITY_PSP2

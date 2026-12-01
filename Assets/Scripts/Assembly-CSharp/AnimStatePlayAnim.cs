@@ -75,6 +75,12 @@ public class AnimStatePlayAnim : AnimState
 
 	public override bool HandleNewAction(AgentAction action)
 	{
+		AgentActionPlayAnim playing = Action as AgentActionPlayAnim;
+		if (playing != null && playing.IgnoreInterrupts && (action is AgentActionInjury || action is AgentActionMove || action is AgentActionIdle))
+		{
+			action.SetSuccess(); // the damage still applies; only the reaction animation is skipped
+			return true;
+		}
 		if (action is AgentActionPlayAnim && Action != null)
 		{
 			action.SetFailed();

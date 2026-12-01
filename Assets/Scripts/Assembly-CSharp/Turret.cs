@@ -526,6 +526,23 @@ public class Turret : Agent, IHitZoneOwner
 		}
 	}
 
+	// The neck rotation that looks along 'view' while staying upright on the turret's mount.
+	// This used the neck's own current up as the up direction, so any tilt fed back into the next
+	// frame's aim and built up - most of all when the player was close and below or beside it, where
+	// the view is steep and the look rotation is most sensitive to the up direction. The mount (the
+	// neck's parent, the legs) keeps a fixed up, so the turret now only turns and pitches.
+	private Quaternion AimRotation(Vector3 view)
+	{
+		Transform mount = bodyParts.Neck.parent;
+		Vector3 up = (mount != null) ? mount.up : base.transform.up;
+		// Straight along the mount's up the heading is undefined; keep the current one there
+		if (Mathf.Abs(Vector3.Dot(view, up)) > 0.995f)
+		{
+			up = bodyParts.Neck.up;
+		}
+		return Quaternion.LookRotation(view, up);
+	}
+
 	private bool TargetLost()
 	{
 		return !target.isVisible && Time.time > target.lastVisibleTime + targetLostTimeout;
@@ -538,8 +555,7 @@ public class Turret : Agent, IHitZoneOwner
 			Vector3 vector = ((!target.isVisible) ? target.lastVisiblePos : target.AimPos);
 			Vector3 view = vector - bodyParts.Eye.position;
 			view.Normalize();
-			Quaternion quaternion = default(Quaternion);
-			quaternion.SetLookRotation(view, bodyParts.Neck.up);
+			Quaternion quaternion = AimRotation(view);
 			NeckRotation = Quaternion.RotateTowards(NeckRotation, quaternion, rotationSpeed * Time.deltaTime);
 			target.angleToTarget = Quaternion.Angle(EyeRotation, quaternion);
 			target.isAquired = target.angleToTarget < targetToleranceAngle;
@@ -786,8 +802,7 @@ public class Turret : Agent, IHitZoneOwner
 		}
 		Vector3 view = target.AimPos - bodyParts.Eye.position;
 		view.Normalize();
-		Quaternion b = default(Quaternion);
-		b.SetLookRotation(view, bodyParts.Neck.up);
+		Quaternion b = AimRotation(view);
 		target.angleToTarget = Quaternion.Angle(EyeRotation, b);
 		return target.angleToTarget < FieldOfView;
 	}

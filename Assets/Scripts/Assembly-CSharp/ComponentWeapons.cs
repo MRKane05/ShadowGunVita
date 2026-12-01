@@ -48,7 +48,8 @@ public class ComponentWeapons : MonoBehaviour
 
 	private void LateUpdate()
 	{
-		if (CurrentWeapon != E_WeaponType.None)
+		// The dead don't shoot (the trigger could be pressed again after death)
+		if (CurrentWeapon != E_WeaponType.None && Owner.IsAlive)
 		{
 			WeaponBase weaponBase = Weapons[CurrentWeapon];
 			if (!weaponBase.IsBusy() && Owner.BlackBoard.Desires.WeaponTriggerOn && weaponBase.ClipAmmo > 0)

@@ -273,6 +273,26 @@ public class PlayerControlsGamepad
 		}
 	}
 
+	// Left-handed controls (GuiOptions.leftHandSticks) also swap the shoulder buttons in game, so
+	// fire is on L and roll on R. Only the in-game reads go through this; menus keep the normal
+	// layout (MenuController still accepts the fire button as OK, without the swap).
+	private static E_Input Handed(E_Input inp)
+	{
+		if (!GuiOptions.leftHandSticks || Game.Instance.IsXperiaPlay)
+		{
+			return inp;
+		}
+		switch (inp)
+		{
+		case E_Input.Fire:
+			return E_Input.Roll;
+		case E_Input.Roll:
+			return E_Input.Fire;
+		default:
+			return inp;
+		}
+	}
+
 	public static bool ButtonDown(E_Input inp)
 	{
 		if (Game.Instance.IsXperiaPlay)
@@ -308,7 +328,7 @@ public class PlayerControlsGamepad
 			XperiaControls();
 			return;
 		}
-		if (ButtonDown(E_Input.Fire) || Input.GetKeyDown("8"))
+		if (ButtonDown(Handed(E_Input.Fire)) || Input.GetKeyDown("8"))
 		{
 			if (Player.Instance.InUseMode)
 			{
@@ -319,7 +339,7 @@ public class PlayerControlsGamepad
 				States.FireDownDelegate();
 			}
 		}
-		if ((ButtonUp(E_Input.Fire) || Input.GetKeyUp("8")) && !Player.Instance.InUseMode)
+		if ((ButtonUp(Handed(E_Input.Fire)) || Input.GetKeyUp("8")) && !Player.Instance.InUseMode)
 		{
 			States.FireUpDelegate();
 		}
@@ -331,7 +351,7 @@ public class PlayerControlsGamepad
 		{
 			States.ReloadDelegate();
 		}
-		if (ButtonDown(E_Input.Roll) || Input.GetKeyDown("f"))
+		if (ButtonDown(Handed(E_Input.Roll)) || Input.GetKeyDown("f"))
 		{
 			States.RollDelegate();
 		}
@@ -348,6 +368,11 @@ public class PlayerControlsGamepad
 		if (Input.GetKeyDown(VitaInput.BTN_TRIANGLE) || Input.GetKeyDown("t"))
 		{
 			Player.Instance.CycleFireMode();
+		}
+		// Kick: Circle on the Vita (only used as Back in menus), V on a keyboard
+		if (Input.GetKeyDown(VitaInput.BTN_CIRCLE) || Input.GetKeyDown("v"))
+		{
+			Player.Instance.ActionKick();
 		}
 		if (ButtonDown(E_Input.PrevWeapon) || Input.GetKeyDown(KeyCode.Plus) || Input.GetKeyDown("q"))
 		{
@@ -403,7 +428,7 @@ public class PlayerControlsGamepad
 
 	private void XperiaControls()
 	{
-		if (ButtonDown(E_Input.Fire))
+		if (ButtonDown(Handed(E_Input.Fire)))
 		{
 			if (Player.Instance.InUseMode)
 			{
@@ -414,7 +439,7 @@ public class PlayerControlsGamepad
 				States.FireDownDelegate();
 			}
 		}
-		if (ButtonUp(E_Input.Fire) && !Player.Instance.InUseMode)
+		if (ButtonUp(Handed(E_Input.Fire)) && !Player.Instance.InUseMode)
 		{
 			States.FireUpDelegate();
 		}
@@ -426,7 +451,7 @@ public class PlayerControlsGamepad
 		{
 			States.ReloadDelegate();
 		}
-		if (ButtonDown(E_Input.Roll))
+		if (ButtonDown(Handed(E_Input.Roll)))
 		{
 			States.RollDelegate();
 		}

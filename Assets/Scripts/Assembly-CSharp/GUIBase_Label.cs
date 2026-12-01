@@ -506,6 +506,23 @@ public class GUIBase_Label : GUIBase_Callback
 		return result;
 	}
 
+	// Re-reads the text of every label in the open scenes whose text ID is in [first, last], e.g. the
+	// tutorial hints after the Left handed option changes which version TextDatabase returns
+	public static void RefreshTextIDs(int first, int last)
+	{
+		foreach (GUIBase_Label label in Resources.FindObjectsOfTypeAll<GUIBase_Label>())
+		{
+			if (label == null || !label.gameObject.scene.IsValid())
+			{
+				continue; // prefab assets
+			}
+			if (label.m_TextID >= first && label.m_TextID <= last)
+			{
+				label.SetNewText(label.m_TextID);
+			}
+		}
+	}
+
 	public static void Reload(string inLanguage)
 	{
 		if ("English.Old" == inLanguage)

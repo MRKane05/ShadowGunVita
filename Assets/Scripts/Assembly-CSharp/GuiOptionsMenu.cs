@@ -94,6 +94,11 @@ public class GuiOptionsMenu : MonoBehaviour
 
 	private GUIBase_Enum m_XperiaViewEnum;
 
+	// Frame rate cap (30 / 60 / uncapped) on the Sounds page, in the hidden language row's place
+	private GUIBase_Enum m_FrameRateEnum;
+
+	private static string s_FrameRateEnumName = "FrameRate_Enum";
+
 	private GUIBase_Button m_BackButton;
 
 	private GUIBase_Button m_CustomiseButton;
@@ -196,6 +201,11 @@ public class GuiOptionsMenu : MonoBehaviour
 		m_LayoutOptSounds.GetWidget(s_LanguageLeftName).m_VisibleOnLayoutShow = false;
 		m_LayoutOptSounds.GetWidget(s_LanguageRightName).m_VisibleOnLayoutShow = false;
 		m_LayoutOptSounds.GetWidget(s_LanguageLabelName).m_VisibleOnLayoutShow = false;
+		if (m_LayoutOptSounds.GetWidget(s_FrameRateEnumName, false) != null)
+		{
+			m_FrameRateEnum = GuiBaseUtils.PrepareEnum(m_LayoutOptSounds, s_FrameRateEnumName, OnFrameRateChanged);
+			m_FrameRateEnum.SetValue(GuiOptions.frameRateCap);
+		}
 		m_XperiaViewEnum = GuiBaseUtils.PrepareEnum(m_LayoutOptXperia, s_XperiaViewEnumName, OnXperiaViewChanged);
 		m_XperiaViewEnum.SetValue((int)GuiOptions.m_XperiaPad);
 		GUIBase_Widget widget = m_LayoutOptControls.GetWidget(s_CustomiseButtonName, false);
@@ -230,6 +240,11 @@ public class GuiOptionsMenu : MonoBehaviour
 			MenuItems[0].Add(m_CustomiseButton);
 		}
 		MenuItems[1] = new ArrayList();
+		if (m_FrameRateEnum != null)
+		{
+			MenuItems[1].Add(GuiBaseUtils.GetButton(m_LayoutOptSounds, "FPS_enum_left"));
+			MenuItems[1].Add(GuiBaseUtils.GetButton(m_LayoutOptSounds, "FPS_enum_right"));
+		}
 		if (m_LayoutOptSounds.GetWidget(s_LanguageEnumName).m_VisibleOnLayoutShow)
 		{
 			MenuItems[1].Add(GuiBaseUtils.GetButton(m_LayoutOptSounds, "GUI_enum_left"));
@@ -263,6 +278,10 @@ public class GuiOptionsMenu : MonoBehaviour
 		m_ControlSchemeEnum.SetValue((int)GuiOptions.m_ControlScheme);
 		m_LanguageEnum.SetValue((int)GuiOptions.m_Language);
 		m_XperiaViewEnum.SetValue((int)GuiOptions.m_XperiaPad);
+		if (m_FrameRateEnum != null)
+		{
+			m_FrameRateEnum.SetValue(GuiOptions.frameRateCap);
+		}
 		if ((bool)Player.Instance)
 		{
 			Player.Instance.Controls.TouchControls.OnControlSchemeChange();
@@ -391,6 +410,8 @@ public class GuiOptionsMenu : MonoBehaviour
 		else
 		{
 			GuiOptions.leftHandSticks = switchValue;
+			// Tutorial hints have left-handed wording: update any already loaded
+			GUIBase_Label.RefreshTextIDs(TextDatabase.TutorialTextFirst, TextDatabase.TutorialTextLast);
 		}
 		if (switchValue)
 		{
@@ -433,6 +454,13 @@ public class GuiOptionsMenu : MonoBehaviour
 		{
 			Player.Instance.Controls.TouchControls.OnControlSchemeChange();
 		}
+	}
+
+	private void OnFrameRateChanged(int val)
+	{
+		GuiOptions.frameRateCap = Mathf.Clamp(val, GuiOptions.FrameRate30, GuiOptions.FrameRateUncapped);
+		GuiOptions.ApplyFrameRate();
+		GuiOptions.Save();
 	}
 
 	private void OnLanguageChanged(int val)
