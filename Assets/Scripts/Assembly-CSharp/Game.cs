@@ -643,8 +643,7 @@ public class Game : MonoBehaviour
 	public int GetUnlockedMission(int inDlc)
 	{
 		int num = 0;
-		//PROBLEM: Have hacked missions open on the menu select - Kano!
-		num = 11;// ((inDlc != 0) ? PlayerPrefs.GetInt("MissionsUnlocked" + inDlc, 0) : PlayerPrefs.GetInt("MissionsUnlocked", 0));
+		num = ((inDlc != 0) ? PlayerPrefs.GetInt("MissionsUnlocked" + inDlc, 0) : PlayerPrefs.GetInt("MissionsUnlocked", 0));
 		E_GameType e_GameType = E_GameType.SinglePlayer;
 		string text = PlayerPrefs.GetString(string.Concat(e_GameType, "Level"), string.Empty);
 		if (text != string.Empty)
@@ -773,7 +772,7 @@ public class Game : MonoBehaviour
 			// The remaining 0.1 (0.9 to 1.0) is handled during scene activation.
 			// Clamping it divided by 0.9 maps the progress smoothly from 0% to 100%.
 			float progressValue = Mathf.Clamp01(operation.progress / 0.9f);
-			lerpProgress = Mathf.Lerp(lerpProgress, progressValue, Time.deltaTime * 5f);
+			lerpProgress = Mathf.Lerp(lerpProgress, progressValue, Time.deltaTime * 2f);
 			if (Canvas_GameExtras.Instance != null)
 			{
 				Canvas_GameExtras.Instance.UpdateLoadingBar(lerpProgress * 0.9f + 0.1f, true);

@@ -52,7 +52,6 @@ public class Canvas_GameExtras : MonoBehaviour {
 	public void UpdateLoadingBar(float amount, bool bState)
     {
 		//Debug.Log(amount);
-		//PROBLEM: This loading bar might need tidied - Kano!
 		Group_LoadingScreen.alpha = bState? 1.0f : 0.0f;
 		Group_LoadingScreen.gameObject.SetActive(bState);
 		LoadingScreenBar.fillAmount = amount;

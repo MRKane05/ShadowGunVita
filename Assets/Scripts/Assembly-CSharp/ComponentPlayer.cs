@@ -231,7 +231,6 @@ public class ComponentPlayer : MonoBehaviour
 
 	private void Update()
 	{
-		// PROBLEM: Character hot-swap needs disabled on final build
 		// Skin test: F8 in the editor, or Select on the Vita, cycles the player skins and saves the
 		// choice for later levels. Select is otherwise unused in game. Vita builds can't be debug
 		// builds, so this is active in every Vita build until removed.
