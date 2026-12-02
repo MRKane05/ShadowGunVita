@@ -45,6 +45,8 @@ public class Explosion : MonoBehaviour
 
 	public float m_ParticleCriticalDistance = 5f;
 
+	public static float FirstPersonParticleDistance = 1f;
+
 	private ParticleSystem[] m_Emitters;
 
 	private GameObject m_GameObject;
@@ -124,7 +126,17 @@ public class Explosion : MonoBehaviour
 	public void Explode()
 	{
 		DebugUtils.Assert(!m_Exploded);
-		if (m_ParticleCriticalDistance < 0f || Camera.main == null || Vector3.Magnitude(Camera.main.transform.position - base.transform.position) > m_ParticleCriticalDistance)
+		// The particles are skipped when the camera is closer than m_ParticleCriticalDistance (5 m on most
+		// explosions), so the screen doesn't fill with particles. The third-person camera sits a few metres
+		// back, so that only hid explosions right beside it; in first person the camera is at the player,
+		// so anything going off near the player (mines especially) showed no explosion at all. In first
+		// person the limit is cut to FirstPersonParticleDistance.
+		float criticalDistance = m_ParticleCriticalDistance;
+		if (GameCamera.Instance != null && GameCamera.Instance.FirstPerson != null && GameCamera.Instance.FirstPerson.IsFirstPerson)
+		{
+			criticalDistance = Mathf.Min(criticalDistance, FirstPersonParticleDistance);
+		}
+		if (criticalDistance < 0f || Camera.main == null || Vector3.Magnitude(Camera.main.transform.position - base.transform.position) > criticalDistance)
 		{
 			ParticleSystem[] emitters = m_Emitters;
 			foreach (ParticleSystem particleSystem in emitters)

@@ -141,8 +141,9 @@ public class AnimStateCoverMove : AnimState
 	// one frame's step (a few millimetres). It relied on the player sitting exactly on the cover
 	// line. In Unity 2018 the CharacterController gets pushed off the wall slightly every frame
 	// (AnimComponent nudges it up/down and PhysX 3 resolves the wall contact), so that distance
-	// never got small enough and the player slid past either edge. Now the player is held on the
-	// cover line and the stop is measured along the cover only.
+	// never got small enough and the player slid past either edge. Now the stop is measured along
+	// the cover only. The player is eased back towards the cover line rather than snapped onto it:
+	// snapping every frame fought the physics push-off and made the shuffle jitter.
 	protected bool Move()
 	{
 		Cover cover = Owner.BlackBoard.Cover;
@@ -156,12 +157,15 @@ public class AnimStateCoverMove : AnimState
 		direction.Normalize();
 		float remaining = Vector3.Dot(vector - onLine, direction);
 		float num = Owner.BlackBoard.Speed * Time.deltaTime;
+		Vector3 offset = position - onLine; // drift off the cover line
+		offset.y = 0f;
+		offset = Vector3.Lerp(offset, Vector3.zero, Mathf.Clamp01(8f * Time.deltaTime));
 		if (remaining <= num)
 		{
-			Transform.position = vector;
+			Transform.position = onLine + direction * Mathf.Max(0f, remaining) + offset;
 			return false;
 		}
-		Transform.position = onLine + direction * num;
+		Transform.position = onLine + direction * num + offset;
 		return true;
 	}
 

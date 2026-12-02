@@ -47,6 +47,12 @@ public class GameCamera : MonoBehaviour
 	// than this, so cover aiming and leaving cover don't drop the zoom.
 	private float m_WeaponZoomFov;
 
+	// First-person view's wider field of view (0 = off); replaces the default, not cover zooms
+	private float m_FirstPersonFov;
+
+	// Optional first-person view, applied after the normal camera each LateUpdate
+	public FirstPersonView FirstPerson { get; private set; }
+
 	private Collider IgnoredCollider;
 
 	private float m_LoopShakingIntensity;
@@ -84,6 +90,7 @@ public class GameCamera : MonoBehaviour
 		IgnoredCollider = Player.Instance.Owner.CharacterController;
 
 		SetupPlayerCamera();
+		FirstPerson = base.gameObject.AddComponent<FirstPersonView>();
 
 	}
 
@@ -134,6 +141,10 @@ public class GameCamera : MonoBehaviour
 			}
 		}
 		CameraTransform.rotation = desiredCameraTransform.rotation;
+		if (FirstPerson != null)
+		{
+			FirstPerson.Apply(CameraTransform, Camera);
+		}
 	}
 
 	private void Update()
@@ -262,9 +273,32 @@ public class GameCamera : MonoBehaviour
 		UpdateDesiredFov();
 	}
 
+	// The normal (third-person) field of view
+	public float DefaultFov
+	{
+		get
+		{
+			return DefaultFOV;
+		}
+	}
+
+	// Set every frame while the first-person view blends in or out, so the camera follows it closely
+	public void SetFirstPersonFov(float fov)
+	{
+		m_FirstPersonFov = fov;
+		ChangeFOVSpeed = Mathf.Max(ChangeFOVSpeed, 150f);
+		UpdateDesiredFov();
+	}
+
 	private void UpdateDesiredFov()
 	{
-		DesiredFov = (m_WeaponZoomFov > 0f) ? Mathf.Min(m_GameFov, m_WeaponZoomFov) : m_GameFov;
+		float baseFov = m_GameFov;
+		if (m_FirstPersonFov > 0f)
+		{
+			// First person: the game's own zoom (cover aiming) is milder - about a third of the way to it
+			baseFov = Mathf.Approximately(m_GameFov, DefaultFOV) ? m_FirstPersonFov : ((m_GameFov < DefaultFOV) ? Mathf.Lerp(m_FirstPersonFov, m_GameFov, 0.35f) : m_GameFov);
+		}
+		DesiredFov = (m_WeaponZoomFov > 0f) ? Mathf.Min(baseFov, m_WeaponZoomFov) : baseFov;
 	}
 
 	public void SetDefaultFov(float speed)

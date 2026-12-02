@@ -114,7 +114,7 @@ public class WeaponPlasma : WeaponBase
 			go.transform.parent = Transform;
 		}
 
-		Vector3 origin = TransformShot.position;
+		Vector3 origin = ShotOrigin;
 		Projectile.InitSettings settings = base.CurrentProjSettings;
 		settings.Agent = Owner;
 		m_BeamHit.Setup(settings, origin, dir);
@@ -234,7 +234,7 @@ public class WeaponPlasma : WeaponBase
 
 		// A fresh jagged path every frame: points along the beam pushed sideways at random, most in
 		// the middle and none at the ends, so it crackles between the muzzle and the hit point.
-		Vector3 start = TransformShot.position;
+		Vector3 start = ShotOrigin;
 		Vector3 along = m_BeamEnd - start;
 		float length = along.magnitude;
 		Vector3 fwd = (length > 0.001f) ? along / length : Transform.forward;

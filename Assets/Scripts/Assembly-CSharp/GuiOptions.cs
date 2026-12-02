@@ -67,6 +67,26 @@ public class GuiOptions
 
 	public static int frameRateCap = FrameRate30;
 
+	// Camera mode (FirstPersonView), on the Sounds page of the options:
+	//   third person - the original camera
+	//   hybrid       - first person on foot, third person in cover
+	//   first person - first person on foot and in low cover (peeking over it); high cover stays third person
+	public const int CameraThirdPerson = 0;
+
+	public const int CameraHybrid = 1;
+
+	public const int CameraFirstPerson = 2;
+
+	public static int cameraMode = CameraThirdPerson;
+
+	public static bool firstPerson
+	{
+		get
+		{
+			return cameraMode != CameraThirdPerson;
+		}
+	}
+
 	// Applies frameRateCap with Unity's vsync: every second refresh (30 fps on the Vita's 60 Hz
 	// screen), every refresh (60 fps), or no vsync and no target (as fast as it can render; may
 	// show tearing). targetFrameRate is set to match for platforms that don't honour vsync.
@@ -165,6 +185,7 @@ public class GuiOptions
 		playerSkin = 0;
 		frameRateCap = FrameRate30;
 		ApplyFrameRate();
+		cameraMode = CameraThirdPerson;
 		m_ControlScheme = DefaultScheme;
 		m_XperiaPad = DefaultXperiPad;
 		SetLanguage(DefaultLanguage);
@@ -206,6 +227,7 @@ public class GuiOptions
 		PlayerPrefs.SetInt("OptionsLeftHandSticks", leftHandSticks ? 1 : 0);
 		PlayerPrefs.SetInt("OptionsPlayerSkin", playerSkin);
 		PlayerPrefs.SetInt("OptionsFrameRateCap", frameRateCap);
+		PlayerPrefs.SetInt("OptionsCameraMode", cameraMode);
 		PlayerPrefs.SetInt("OptionsControlScheme", (int)m_ControlScheme);
 		PlayerPrefs.SetInt("OptionsLanguage", (int)m_Language);
 		PlayerPrefs.SetInt("OptionsXperiaViewPad", (int)m_XperiaPad);
@@ -235,6 +257,9 @@ public class GuiOptions
 		playerSkin = PlayerSkins.ClampIndex(PlayerPrefs.GetInt("OptionsPlayerSkin", 0));
 		frameRateCap = Mathf.Clamp(PlayerPrefs.GetInt("OptionsFrameRateCap", FrameRate30), FrameRate30, FrameRateUncapped);
 		ApplyFrameRate();
+		// (an older save only has the first-person on/off switch: on becomes hybrid)
+		int oldFirstPerson = (PlayerPrefs.GetInt("OptionsFirstPerson", 0) != 0) ? CameraHybrid : CameraThirdPerson;
+		cameraMode = Mathf.Clamp(PlayerPrefs.GetInt("OptionsCameraMode", oldFirstPerson), CameraThirdPerson, CameraFirstPerson);
 		m_ControlScheme = (E_ControlScheme)PlayerPrefs.GetInt("OptionsControlScheme", (int)DefaultScheme);
 		SetLanguage((E_Language)PlayerPrefs.GetInt("OptionsLanguage", (int)DefaultLanguage));
 		m_XperiaPad = (E_XperiPad)PlayerPrefs.GetInt("OptionsXperiaViewPad", (int)DefaultXperiPad);

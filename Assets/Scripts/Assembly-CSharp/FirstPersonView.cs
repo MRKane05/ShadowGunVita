@@ -1,0 +1,840 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// Optional first-person view (GuiOptions.cameraMode, "CAMERA" in the options: third person / hybrid / first person).
+//
+// Added to the game camera by GameCamera.Start and run at the end of GameCamera.LateUpdate, after the
+// normal third-person camera has been placed:
+//   - The camera sits at a steady eye height above the player, not on the head bone (the third-person
+//     animations would shake it), and looks where the player aims.
+//   - The player's own body and gun are hidden from the camera (moved to HiddenLayer, which the camera
+//     stops drawing), and a copy of the current weapon is drawn at the bottom right instead. The copy
+//     is moved by code only - sway, walk bob, firing kick, reloads and weapon switches - so no new
+//     animations are needed. Each weapon's placement and reload style is in the Weapons list.
+//   - Whenever first person doesn't suit (use animations, cutscene animations, death - and in hybrid
+//     mode also cover and rolls), the view blends to the normal third-person camera and back.
+//   - First person mode keeps the view in low cover: the eye sits just below the top of the cover,
+//     rises over it when firing (or partway when peeking), and leans out at the cover's
+//     ends. High cover still uses the third-person camera. Rolls stay in first person with a dip.
+// The camera's game logic is unchanged: shots already aim from the camera along the crosshair.
+//
+// Tuning: the public fields below can be adjusted on the game camera's FirstPersonView component
+// while playing (it's added at runtime, so copy any values you like back into this file).
+public class FirstPersonView : MonoBehaviour
+{
+	public enum ReloadStyle
+	{
+		TiltJolt,   // rolls sideways, a sharp jolt as the magazine seats, rolls back (SMG, Gatling)
+		ShellKicks, // tilts, with a small kick per shell (shotgun)
+		MuzzleUp,   // muzzle tips up, a solid jolt as the round goes in (grenade, rocket)
+		DipTwist    // dips most of the way out with a twist, like swapping a cell (plasma)
+	}
+
+	[System.Serializable]
+	public class WeaponSetup
+	{
+		public E_WeaponType Weapon;
+
+		public Vector3 Offset = new Vector3(0.231f, -0.27f, 0f); // grip position, camera space (metres)
+
+		public Vector3 Euler = new Vector3(0f, 0f, -20.4f); // extra rotation (degrees) after the barrel is lined up
+
+		public float Scale = 1f;
+
+		public ReloadStyle Reload = ReloadStyle.TiltJolt;
+
+		public WeaponSetup(E_WeaponType weapon, ReloadStyle reload)
+		{
+			Weapon = weapon;
+			Reload = reload;
+		}
+	}
+
+	public float EyeHeight = 1.62f;
+
+	public float EyeForward = 0.12f; // just ahead of where the head would be
+
+	public float EyeSmoothing = 12f; // vertical smoothing (stairs, slopes)
+
+	public float Fov = 79f; // held steady in first person (it used to widen while running, which caused motion sickness)
+
+	public float BlendSpeed = 4f; // first/third person blends per second
+
+	public float NearClip = 0.05f;
+
+	public float SwayAmount = 0.35f; // degrees of lag per degree turned this frame
+
+	public float SwayMax = 5f;
+
+	public float SwaySmoothing = 10f;
+
+	public float BobAmount = 0.012f; // gun bob while moving
+
+	// Footsteps: the camera dips on each footfall and sways side to side
+	// Head bob on a timer: a fixed number of steps per second, graduated by the player's speed
+	// (slow walk -> WalkStepRate, full run -> RunStepRate). Direction plays no part in it.
+	public float WalkStepRate = 1.6f; // steps per second at the slowest moving speed
+
+	public float RunStepRate = 2.4f; // steps per second at full run
+
+	public float MinBobScale = 0.5f; // bob strength at the slowest speed (1 at full run)
+
+	public float StrafeSideScale = 0.35f; // side sway and roll are reduced when moving sideways
+
+	public float StepBobHeight = 0.035f;
+
+	public float StepBobSide = 0.012f;
+
+	public float StepRoll = 0.5f; // degrees
+
+
+	// The player's kick in first person: no animation, a quick camera jolt instead
+	public float KickJoltPitch = 4f;
+
+	public float KickJoltForward = 0.06f;
+
+	public float KickJoltTime = 0.35f;
+
+	// Low cover (first person mode)
+	public float CoverEyeBelowTop = 0.0f; //0.12f; // hiding: eye this far below the top of the cover
+
+	public float CoverPopAbove = 0.6f; // firing over the top: eye this far above it
+
+	public float CoverPeekAbove = 0.06f; // peeking fully: eyes just over the top
+
+	public float CoverLeanOut = 0.6f; // firing from the end of a low cover: sideways lean
+
+	public float CoverPeekLean = 0.3f; // peeking at the end of a low cover: smaller lean
+
+	public float CoverEyeForward = 0.05f;
+
+	public float CoverPopTime = 0.3f; // seconds to rise or drop when firing starts or ends
+
+	public float CoverEyeSmoothing = 6f; // getting into and out of cover
+
+	public float CoverGunLower = 0.09f; // the gun is held low while hiding
+
+	public float CoverGunTilt = 12f;
+
+	// Talking on the comlink (dialogue that makes the player walk): the gun is raised muzzle-up and
+	// pulled in towards the chest, then lowered back when the dialogue ends
+	public Vector3 ComlinkGunOffset = new Vector3(0.1f, -0.03f, 0.1f);
+
+	public Vector3 ComlinkGunEuler = new Vector3(-55f, -12f, 10f); // negative X tips the muzzle up
+
+	public float ComlinkBlendTime = 0.4f;
+
+	// Fire mode change: a quick clockwise twitch of the gun
+	public float FireModeTwitchRoll = 9f; // degrees clockwise at the peak
+
+	public float FireModeTwitchLift = 0.015f;
+
+	public float FireModeTwitchTime = 0.22f;
+
+	public float RollDip = 0.75f; // first person mode: how far the eye drops during a roll
+
+	public float KickBack = 0.045f;
+
+	public float KickPitch = 4f;
+
+	public float KickRecover = 9f;
+
+	public float SwitchDrop = 0.32f;
+
+	public int HiddenLayer = 25; // an unused layer: the player's body and third-person gun go here
+
+	public List<WeaponSetup> Weapons = new List<WeaponSetup>
+	{
+		new WeaponSetup(E_WeaponType.SMG, ReloadStyle.TiltJolt),
+		new WeaponSetup(E_WeaponType.Shotgun, ReloadStyle.ShellKicks),
+		new WeaponSetup(E_WeaponType.GrenadeLauncher, ReloadStyle.MuzzleUp),
+		new WeaponSetup(E_WeaponType.RocketLauncher, ReloadStyle.MuzzleUp) { Offset = new Vector3(0.251f, -0.25f, -0.04f) },
+		new WeaponSetup(E_WeaponType.PlasmaRifle, ReloadStyle.DipTwist),
+		new WeaponSetup(E_WeaponType.Gatling, ReloadStyle.TiltJolt) { Offset = new Vector3(0.241f, -0.31f, -0.04f), Scale = 0.85f }
+	};
+
+	private float m_Blend;
+
+	private float m_EyeY;
+
+	private bool m_EyeYSet;
+
+	private Camera m_Camera;
+
+	private int m_CullingMaskBefore = -1;
+
+	private Dictionary<GameObject, int> m_HiddenObjects = new Dictionary<GameObject, int>();
+
+	private float m_NextHideRefresh;
+
+	// view model
+	private Transform m_ViewRoot;  // camera space: offset and motions, pivot at the grip
+
+	private Transform m_ViewPivot; // lines the weapon's barrel up with the view, and scales it
+
+	private WeaponBase m_ViewWeapon;
+
+	private GameObject m_ViewMuzzle;
+
+	private Transform m_ViewShot; // the on-screen gun's muzzle point, where shots start in first person
+
+	private WeaponSetup m_ViewSetup;
+
+	private int m_LastAmmo;
+
+	private float m_LastYaw;
+
+	private float m_LastPitch;
+
+	private Vector2 m_Sway;
+
+	private float m_BobPhase;
+
+	private float m_Kick;
+
+	private float m_Switch;
+
+	private float m_KickAction;
+
+	private float m_AppliedFov; // 0 = not applied
+
+	private float m_BobSide = 1f;
+
+	private float m_StepAmount; // fades the step bob in and out
+
+	private float m_KickJoltStart = -10f;
+
+	// low cover and rolls
+	private bool m_InCover;
+
+	private float m_CoverBlend;
+
+	private float m_CoverAim;
+
+	private float m_Peek;
+
+	private float m_GunLower;
+
+	private float m_Roll;
+
+	private float m_Comlink;
+
+	private int m_LastFireMode = -1;
+
+	private float m_FireModeTwitchStart = -10f;
+
+	private Cover m_TopCover;
+
+	private float m_CoverTopY;
+
+	private float m_NextTopCheck;
+
+	private Vector3 m_TopCheckPos;
+
+	// True while the first-person view is on and the player is in (low) cover
+	public bool IsCoverFirstPerson
+	{
+		get
+		{
+			return m_Blend > 0.5f && m_InCover;
+		}
+	}
+
+	public void PlayKick()
+	{
+		m_KickJoltStart = Time.time;
+	}
+
+	public bool IsFirstPerson
+	{
+		get
+		{
+			return m_Blend > 0.5f;
+		}
+	}
+
+	// Called by GameCamera at the end of its LateUpdate
+	public void Apply(Transform cameraRig, Camera camera)
+	{
+		m_Camera = camera;
+		// Test toggle: F9 in the editor, or Select on the Vita (the setting is on the Sounds page of the options).
+		// PROBLEM: Select camera cycling is for testing - remove or keep deliberately for the final build
+		if ((Application.isEditor && Input.GetKeyDown(KeyCode.F9)) || (VitaInput.IsVita && Input.GetKeyDown(VitaInput.BTN_SELECT)))
+		{
+			GuiOptions.cameraMode = (GuiOptions.cameraMode + 1) % 3; // third -> hybrid -> first
+			GuiOptions.Save();
+			Debug.Log("Camera mode: " + GuiOptions.cameraMode);
+		}
+		AgentHuman owner = (Player.Instance != null) ? Player.Instance.Owner : null;
+		bool want = GuiOptions.firstPerson && owner != null && Allowed(owner);
+		float before = m_Blend;
+		m_Blend = Mathf.MoveTowards(m_Blend, want ? 1f : 0f, BlendSpeed * Time.deltaTime);
+		float s = Mathf.SmoothStep(0f, 1f, m_Blend);
+
+		// Field of view: eases between the normal camera's and Fov along with the first/third person blend
+		float fovTarget = 0f;
+		if (owner != null && s > 0f && GameCamera.Instance != null)
+		{
+			fovTarget = Mathf.Lerp(GameCamera.Instance.DefaultFov, Fov, s);
+		}
+		if (Mathf.Abs(fovTarget - m_AppliedFov) > 0.05f && GameCamera.Instance != null)
+		{
+			m_AppliedFov = fovTarget;
+			GameCamera.Instance.SetFirstPersonFov(fovTarget);
+		}
+
+		if (s <= 0f || owner == null)
+		{
+			RestoreHidden();
+			ShowViewModel(false);
+			m_EyeYSet = false;
+			return;
+		}
+
+		// Steady eye: above the player's position (not the head bone), facing the aim direction
+		Transform body = owner.Transform;
+		AnimState animState = (owner.AnimComponent != null) ? owner.AnimComponent.CurrentAnimState : null;
+		Cover cover = CurrentCover(owner);
+		m_InCover = cover != null && !(animState is AnimStateCoverLeave);
+		float feet = body.position.y;
+		float hideY = feet + EyeHeight;
+		if (m_InCover)
+		{
+			hideY = Mathf.Clamp(CoverTop(owner, cover) - CoverEyeBelowTop, feet + 0.75f, feet + EyeHeight);
+		}
+		if (!m_EyeYSet || before <= 0f)
+		{
+			m_EyeY = hideY;
+			m_EyeYSet = true;
+		}
+		m_CoverBlend = Mathf.MoveTowards(m_CoverBlend, m_InCover ? 1f : 0f, 3f * Time.deltaTime);
+		float smoothing = (m_CoverBlend > 0f) ? CoverEyeSmoothing : EyeSmoothing;
+		m_EyeY = Mathf.Lerp(m_EyeY, hideY, Mathf.Clamp01(smoothing * Time.deltaTime));
+		Vector3 eye = body.position;
+		eye.y = m_EyeY;
+		Vector3 aim = owner.BlackBoard.Desires.Rotation.eulerAngles;
+		Quaternion look = Quaternion.Euler(aim.x, aim.y, 0f);
+		Vector3 flatForward = Quaternion.Euler(0f, aim.y, 0f) * Vector3.forward;
+		Vector3 coverForward = (cover != null) ? cover.Forward : flatForward;
+		eye += Vector3.Lerp(flatForward * EyeForward, coverForward * CoverEyeForward, Mathf.SmoothStep(0f, 1f, m_CoverBlend));
+
+		// Low cover: rise over the top to fire (or partway to peek), lean out at the ends
+		bool coverAiming = m_InCover && animState is AnimStateCoverFire;
+		m_CoverAim = Mathf.MoveTowards(m_CoverAim, coverAiming ? 1f : 0f, Time.deltaTime / Mathf.Max(0.05f, CoverPopTime));
+		float peekInput = (m_InCover && Player.Instance != null) ? Player.Instance.CoverPeek : 0f;
+		m_Peek = Mathf.MoveTowards(m_Peek, peekInput, 3f * Time.deltaTime);
+		if (cover != null && (m_CoverAim > 0f || m_Peek > 0f))
+		{
+			float aimS = Mathf.SmoothStep(0f, 1f, m_CoverAim);
+			float peekS = Mathf.SmoothStep(0f, 1f, m_Peek);
+			float top = CoverTop(owner, cover);
+			E_CoverDirection coverPosition = owner.BlackBoard.CoverPosition;
+			if (coverPosition == E_CoverDirection.Left || coverPosition == E_CoverDirection.Right)
+			{
+				Vector3 outward = (coverPosition == E_CoverDirection.Left) ? cover.Left : cover.Right;
+				eye += outward * Mathf.Lerp(CoverPeekLean * peekS, CoverLeanOut, aimS);
+			}
+			else
+			{
+				float popY = Mathf.Min(top + CoverPopAbove, feet + EyeHeight);
+				float peekY = Mathf.Min(top + CoverPeekAbove, feet + EyeHeight);
+				eye.y += Mathf.Lerp(Mathf.Max(0f, peekY - m_EyeY) * peekS, Mathf.Max(0f, popY - m_EyeY), aimS);
+			}
+		}
+
+		// Rolls (first person mode): the eye drops low and comes back up
+		m_Roll = Mathf.MoveTowards(m_Roll, (animState is AnimStateRoll) ? 1f : 0f, 5f * Time.deltaTime);
+		eye.y -= Mathf.SmoothStep(0f, 1f, m_Roll) * RollDip;
+
+		// Footsteps: a single step cycle advanced by speed. One full cycle (2 PI) is two steps; the camera
+		// sways once to each side per cycle and dips smoothly on each footfall (twice per cycle).
+		float move = MoveFactor(owner);
+		bool moving = move > 0.05f && owner.BlackBoard.Desires.MoveDirection != Vector3.zero;
+		float bobTarget = moving ? Mathf.Lerp(MinBobScale, 1f, move) : 0f;
+		m_StepAmount = Mathf.MoveTowards(m_StepAmount, bobTarget, 4f * Time.deltaTime);
+		if (moving)
+		{
+			float stepRate = Mathf.Lerp(WalkStepRate, RunStepRate, move);
+			m_BobPhase += Time.deltaTime * stepRate * Mathf.PI; // PI per step
+		}
+		else if (m_StepAmount <= 0f)
+		{
+			m_BobPhase = 0f; // start the next walk from a neutral pose
+		}
+		m_BobPhase = Mathf.Repeat(m_BobPhase, 2f * Mathf.PI);
+		float sway = Mathf.Sin(m_BobPhase);
+		float dip = (Mathf.Cos(2f * m_BobPhase) - 1f) * 0.5f; // 0 mid-stride, -1 on footfall, no sharp corners
+		// Moving sideways already shifts the view sideways; adding a side sway on top reads as a double step
+		Vector3 moveDir = owner.BlackBoard.Desires.MoveDirection;
+		moveDir.y = 0f;
+		float forwardness = (moveDir.sqrMagnitude > 0.001f) ? Mathf.Abs(Vector3.Dot(moveDir.normalized, flatForward)) : 1f;
+		float side = Mathf.Lerp(StrafeSideScale, 1f, forwardness) * m_StepAmount;
+		Vector3 right = Quaternion.Euler(0f, aim.y, 0f) * Vector3.right;
+		eye.y += dip * StepBobHeight * m_StepAmount;
+		eye += right * (sway * StepBobSide * side);
+		look = look * Quaternion.Euler(0f, 0f, sway * StepRoll * side);
+		m_BobSide = side;
+
+		// Kick jolt: a quick dip and lunge forward, then back
+		float jolt = Time.time - m_KickJoltStart;
+		if (jolt >= 0f && jolt < KickJoltTime)
+		{
+			float punch = Mathf.Sin(jolt / KickJoltTime * Mathf.PI);
+			look = look * Quaternion.Euler(KickJoltPitch * punch, 0f, 0f);
+			eye += flatForward * (KickJoltForward * punch);
+		}
+
+		cameraRig.position = Vector3.Lerp(cameraRig.position, eye, s);
+		cameraRig.rotation = Quaternion.Slerp(cameraRig.rotation, look, s);
+
+		if (m_Blend > 0.5f)
+		{
+			camera.nearClipPlane = NearClip;
+			HideBody(owner, camera);
+		}
+		else
+		{
+			RestoreHidden();
+		}
+		UpdateViewModel(owner, camera, aim, m_Blend >= 0.999f);
+	}
+
+	// Hybrid: first person only while walking, standing, flinching, switching weapons or kicking.
+	// First person mode adds rolls and low cover (getting in, moving along it, firing, getting out).
+	private bool Allowed(AgentHuman owner)
+	{
+		if (!owner.IsAlive)
+		{
+			return false;
+		}
+		bool full = GuiOptions.cameraMode == GuiOptions.CameraFirstPerson;
+		AnimState state = (owner.AnimComponent != null) ? owner.AnimComponent.CurrentAnimState : null;
+		Cover cover = CurrentCover(owner);
+		if (cover != null || owner.IsEnteringToCover)
+		{
+			if (!full || cover == null || cover.IsStandAllowed)
+			{
+				return false; // hybrid mode, or high cover: third person
+			}
+			return state == null || state is AnimStateCoverEnter || state is AnimStateCoverMove || state is AnimStateCoverFire || state is AnimStateCoverLeave || state is AnimStateIdle || state is AnimStateMove || state is AnimStateGoTo || state is AnimStateGoToWithoutNavmesh || state is AnimStateInjury || state is AnimStateWeaponChange;
+		}
+		if (state == null)
+		{
+			return true;
+		}
+		if (state is AnimStateIdle || state is AnimStateMove || state is AnimStateInjury || state is AnimStateWeaponChange || state is AnimStateGoToWithoutNavmesh)
+		{
+			return true;
+		}
+		if (full && (state is AnimStateRoll || state is AnimStateCoverLeave))
+		{
+			return true;
+		}
+		return state is AnimStatePlayAnim && Player.Instance != null && Player.Instance.IsKicking;
+	}
+
+	// The cover the player is in, or heading into
+	private Cover CurrentCover(AgentHuman owner)
+	{
+		if (owner.BlackBoard.Cover != null)
+		{
+			return owner.BlackBoard.Cover;
+		}
+		if (owner.IsEnteringToCover && owner.BlackBoard.Desires.CoverNear != null)
+		{
+			return owner.BlackBoard.Desires.CoverNear.Cover;
+		}
+		return null;
+	}
+
+	// Height (world y) of the top of the cover in front of the player: finds the cover's face straight
+	// ahead, then looks down onto it just past the face. Checked a few times a second.
+	private float CoverTop(AgentHuman owner, Cover cover)
+	{
+		Vector3 position = owner.Transform.position;
+		if (cover == m_TopCover && Time.time < m_NextTopCheck && (position - m_TopCheckPos).sqrMagnitude < 0.04f)
+		{
+			return m_CoverTopY;
+		}
+		m_TopCover = cover;
+		m_TopCheckPos = position;
+		m_NextTopCheck = Time.time + 0.25f;
+		m_CoverTopY = position.y + 1.05f; // typical low cover, if nothing is found
+		Vector3 forward = cover.Forward;
+		forward.y = 0f;
+		forward.Normalize();
+		RaycastHit hit;
+		if (RaycastWorld(position + Vector3.up * 0.5f, forward, 1.6f, out hit))
+		{
+			Vector3 above = position + forward * (hit.distance + 0.08f);
+			above.y = position.y + 2.2f;
+			RaycastHit topHit;
+			if (RaycastWorld(above, Vector3.down, 2.2f, out topHit) && topHit.point.y > position.y + 0.5f)
+			{
+				m_CoverTopY = topHit.point.y;
+			}
+		}
+		return m_CoverTopY;
+	}
+
+	// Nearest solid, non-character hit
+	private static bool RaycastWorld(Vector3 origin, Vector3 direction, float distance, out RaycastHit best)
+	{
+		best = default(RaycastHit);
+		bool found = false;
+		RaycastHit[] hits = Physics.RaycastAll(origin, direction, distance, ~0, QueryTriggerInteraction.Ignore);
+		for (int i = 0; i < hits.Length; i++)
+		{
+			if ((found && hits[i].distance >= best.distance) || hits[i].collider.GetComponentInParent<AgentHuman>() != null)
+			{
+				continue;
+			}
+			best = hits[i];
+			found = true;
+		}
+		return found;
+	}
+
+	private float MoveFactor(AgentHuman owner)
+	{
+		float run = Mathf.Max(0.1f, owner.BlackBoard.BaseSetup.MaxRunSpeed);
+		return Mathf.Clamp01(owner.BlackBoard.Speed / run);
+	}
+
+	// ---- hiding the third-person body -------------------------------------------------------------
+
+	private void HideBody(AgentHuman owner, Camera camera)
+	{
+		if (m_CullingMaskBefore == -1)
+		{
+			m_CullingMaskBefore = camera.cullingMask;
+		}
+		camera.cullingMask = m_CullingMaskBefore & ~(1 << HiddenLayer);
+		// Refresh now and then: the gun in the hand changes with weapon switches
+		if (Time.time < m_NextHideRefresh)
+		{
+			return;
+		}
+		m_NextHideRefresh = Time.time + 0.25f;
+		foreach (Renderer r in owner.GetComponentsInChildren<Renderer>(true))
+		{
+			GameObject go = r.gameObject;
+			// Never move anything with a collider to another layer: it would change its physics
+			if (go.layer == HiddenLayer || m_HiddenObjects.ContainsKey(go) || go.GetComponent<Collider>() != null)
+			{
+				continue;
+			}
+			m_HiddenObjects.Add(go, go.layer);
+			go.layer = HiddenLayer;
+		}
+	}
+
+	private void RestoreHidden()
+	{
+		if (m_CullingMaskBefore != -1 && m_Camera != null)
+		{
+			m_Camera.cullingMask = m_CullingMaskBefore;
+		}
+		m_CullingMaskBefore = -1;
+		if (m_HiddenObjects.Count == 0)
+		{
+			return;
+		}
+		foreach (KeyValuePair<GameObject, int> pair in m_HiddenObjects)
+		{
+			if (pair.Key != null)
+			{
+				pair.Key.layer = pair.Value;
+			}
+		}
+		m_HiddenObjects.Clear();
+		m_NextHideRefresh = 0f;
+	}
+
+	private void OnDisable()
+	{
+		RestoreHidden();
+		ShowViewModel(false);
+	}
+
+	// ---- the weapon on screen ------------------------------------------------------------------------
+
+	// In first person, shots start from the on-screen gun's muzzle instead of the hidden body's gun,
+	// so they come from where they're seen (and clear low cover when popped up). The on-screen gun
+	// isn't part of the world, so if its muzzle is inside a wall or the cover, the shot starts from
+	// just short of it along the line from the eye.
+	public bool TryGetShotOrigin(WeaponBase weapon, out Vector3 origin)
+	{
+		origin = Vector3.zero;
+		if (m_Blend < 0.999f || weapon == null || weapon != m_ViewWeapon || m_ViewShot == null || m_Camera == null || !m_ViewRoot.gameObject.activeInHierarchy)
+		{
+			return false;
+		}
+		Vector3 eye = m_Camera.transform.position;
+		Vector3 toMuzzle = m_ViewShot.position - eye;
+		float distance = toMuzzle.magnitude;
+		origin = m_ViewShot.position;
+		if (distance > 0.001f)
+		{
+			RaycastHit hit;
+			if (RaycastWorld(eye, toMuzzle / distance, distance, out hit))
+			{
+				origin = eye + toMuzzle / distance * Mathf.Max(0f, hit.distance - 0.05f);
+			}
+		}
+		return true;
+	}
+
+	private void ShowViewModel(bool show)
+	{
+		if (m_ViewRoot != null && m_ViewRoot.gameObject.activeSelf != show)
+		{
+			m_ViewRoot.gameObject.SetActive(show);
+		}
+	}
+
+	private WeaponSetup SetupFor(E_WeaponType type)
+	{
+		foreach (WeaponSetup setup in Weapons)
+		{
+			if (setup.Weapon == type)
+			{
+				return setup;
+			}
+		}
+		return new WeaponSetup(type, ReloadStyle.TiltJolt);
+	}
+
+	private void UpdateViewModel(AgentHuman owner, Camera camera, Vector3 aim, bool visible)
+	{
+		WeaponBase weapon = (owner.WeaponComponent != null) ? owner.WeaponComponent.GetCurrentWeapon() : null;
+		if (weapon != m_ViewWeapon)
+		{
+			BuildViewModel(weapon, camera);
+		}
+		if (m_ViewRoot == null || weapon == null)
+		{
+			return;
+		}
+		ShowViewModel(visible);
+		if (!visible)
+		{
+			m_LastYaw = aim.y;
+			m_LastPitch = aim.x;
+			return;
+		}
+		float dt = Time.deltaTime;
+
+		// Sway: lags behind turning
+		float yawDelta = Mathf.DeltaAngle(m_LastYaw, aim.y);
+		float pitchDelta = Mathf.DeltaAngle(m_LastPitch, aim.x);
+		m_LastYaw = aim.y;
+		m_LastPitch = aim.x;
+		Vector2 swayTarget = new Vector2(Mathf.Clamp(pitchDelta * SwayAmount, -SwayMax, SwayMax), Mathf.Clamp(-yawDelta * SwayAmount, -SwayMax, SwayMax));
+		m_Sway = Vector2.Lerp(m_Sway, swayTarget, Mathf.Clamp01(SwaySmoothing * dt));
+
+		// Walk bob, in step with the camera's footsteps
+		Vector3 bob = new Vector3(Mathf.Sin(m_BobPhase) * BobAmount * m_BobSide, (Mathf.Cos(2f * m_BobPhase) - 1f) * 0.5f * BobAmount * m_StepAmount, 0f);
+
+		// Firing kick: a round left the clip, or the muzzle flash came on
+		int ammo = weapon.ClipAmmo;
+		bool flash = weapon.Muzzle != null && weapon.Muzzle.activeSelf;
+		if (ammo < m_LastAmmo || (flash && m_ViewMuzzle != null && !m_ViewMuzzle.activeSelf))
+		{
+			m_Kick = 1f;
+		}
+		m_LastAmmo = ammo;
+		m_Kick = Mathf.MoveTowards(m_Kick, 0f, KickRecover * dt);
+		float kick = Mathf.SmoothStep(0f, 1f, m_Kick);
+
+		// Weapon switch: down while the switch plays, back up after (the model swaps while lowered)
+		AnimState state = (owner.AnimComponent != null) ? owner.AnimComponent.CurrentAnimState : null;
+		m_Switch = Mathf.MoveTowards(m_Switch, (state is AnimStateWeaponChange) ? 1f : 0f, 5f * dt);
+		float switchDrop = Mathf.SmoothStep(0f, 1f, m_Switch) * SwitchDrop;
+
+		// The player's kick: tucks the gun down a little
+		m_KickAction = Mathf.MoveTowards(m_KickAction, (Player.Instance != null && Player.Instance.IsKicking) ? 1f : 0f, 6f * dt);
+
+		Vector3 reloadPos;
+		Vector3 reloadEuler;
+		ReloadMotion(weapon, out reloadPos, out reloadEuler);
+
+		// Held low while hiding in cover (less so when peeking, up when firing), and during rolls
+		float lowerTarget = 0f;
+		if (m_InCover)
+		{
+			lowerTarget = (1f - m_CoverAim) * (1f - 0.6f * m_Peek);
+		}
+		lowerTarget = Mathf.Max(lowerTarget, m_Roll * 2f);
+		m_GunLower = Mathf.MoveTowards(m_GunLower, lowerTarget, 4f * dt);
+		float lower = Mathf.SmoothStep(0f, 1f, Mathf.Min(m_GunLower, 1f)) + Mathf.Max(0f, m_GunLower - 1f);
+		// Fire mode change: twitch clockwise (a fast roll out, settling back)
+		if (weapon.FireModeIndex != m_LastFireMode)
+		{
+			m_LastFireMode = weapon.FireModeIndex;
+			m_FireModeTwitchStart = Time.time;
+		}
+		float twitchT = (Time.time - m_FireModeTwitchStart) / Mathf.Max(0.05f, FireModeTwitchTime);
+		float twitch = (twitchT >= 0f && twitchT < 1f) ? Mathf.Sin(Mathf.Sqrt(twitchT) * Mathf.PI) : 0f; // quick out, slower back
+
+		// Comlink dialogue: gun held upright
+		m_Comlink = Mathf.MoveTowards(m_Comlink, owner.BlackBoard.ComlinkOn ? 1f : 0f, dt / Mathf.Max(0.05f, ComlinkBlendTime));
+		float comlink = Mathf.SmoothStep(0f, 1f, m_Comlink);
+		Vector3 position = m_ViewSetup.Offset + bob + reloadPos + ComlinkGunOffset * comlink;
+		position.y += FireModeTwitchLift * twitch;
+		position.z -= KickBack * kick;
+		position.y -= switchDrop + 0.08f * Mathf.SmoothStep(0f, 1f, m_KickAction) + CoverGunLower * lower;
+		Quaternion rotation = Quaternion.Euler(m_ViewSetup.Euler) * Quaternion.Euler(m_Sway.x, m_Sway.y, 0f) * Quaternion.Euler(-KickPitch * kick + CoverGunTilt * lower, 0f, 0f) * Quaternion.Euler(reloadEuler) * Quaternion.Euler(ComlinkGunEuler * comlink) * Quaternion.Euler(0f, 0f, -FireModeTwitchRoll * twitch);
+		m_ViewRoot.localPosition = position;
+		m_ViewRoot.localRotation = rotation;
+		m_ViewPivot.localScale = Vector3.one * m_ViewSetup.Scale;
+
+		// Muzzle flash follows the third-person gun's
+		if (m_ViewMuzzle != null)
+		{
+			if (m_ViewMuzzle.activeSelf != flash)
+			{
+				m_ViewMuzzle.SetActive(flash);
+			}
+			if (flash)
+			{
+				Transform muzzle = weapon.Muzzle.transform;
+				Transform root = weapon.transform;
+				m_ViewMuzzle.transform.localRotation = Quaternion.Inverse(root.rotation) * muzzle.rotation;
+				m_ViewMuzzle.transform.localScale = Divide(muzzle.lossyScale, root.lossyScale);
+			}
+		}
+	}
+
+	// Reload movement for the weapon's style, from how far through its reload it is
+	private void ReloadMotion(WeaponBase weapon, out Vector3 position, out Vector3 euler)
+	{
+		position = Vector3.zero;
+		euler = Vector3.zero;
+		if (!weapon.IsReloading || weapon.ReloadDuration <= 0f)
+		{
+			return;
+		}
+		float p = Mathf.Clamp01(1f - (weapon.ReloadEndTime - Time.timeSinceLevelLoad) / weapon.ReloadDuration);
+		float e = Mathf.SmoothStep(0f, 1f, p / 0.2f) * Mathf.SmoothStep(0f, 1f, (1f - p) / 0.2f); // in, hold, out
+		switch (m_ViewSetup.Reload)
+		{
+		case ReloadStyle.ShellKicks:
+		{
+			float kicks = Bump(p, 0.32f, 0.06f) + Bump(p, 0.46f, 0.06f) + Bump(p, 0.6f, 0.06f);
+			euler = new Vector3(-4f * kicks, 0f, 20f * e);
+			position = new Vector3(0.01f * e, -0.05f * e, -0.02f * kicks);
+			break;
+		}
+		case ReloadStyle.MuzzleUp:
+		{
+			float jolt = Bump(p, 0.6f, 0.07f);
+			euler = new Vector3(-30f * e + 8f * jolt, 0f, 6f * e);
+			position = new Vector3(0f, -0.03f * e, -0.03f * jolt);
+			break;
+		}
+		case ReloadStyle.DipTwist:
+		{
+			euler = new Vector3(10f * e, 25f * e, 12f * e);
+			position = new Vector3(0.02f * e, -0.22f * e, 0f);
+			break;
+		}
+		default:
+		{
+			float jolt = Bump(p, 0.55f, 0.06f);
+			euler = new Vector3(-6f * jolt, 0f, 35f * e);
+			position = new Vector3(0.02f * e, -0.06f * e, -0.02f * e + 0.015f * jolt);
+			break;
+		}
+		}
+	}
+
+	private static float Bump(float p, float centre, float width)
+	{
+		return Mathf.SmoothStep(0f, 1f, 1f - Mathf.Abs(p - centre) / width);
+	}
+
+	private static Vector3 Divide(Vector3 a, Vector3 b)
+	{
+		return new Vector3(a.x / Mathf.Max(0.0001f, b.x), a.y / Mathf.Max(0.0001f, b.y), a.z / Mathf.Max(0.0001f, b.z));
+	}
+
+	// A plain copy of the current weapon's meshes under the camera, the barrel pointing forward
+	private void BuildViewModel(WeaponBase weapon, Camera camera)
+	{
+		if (m_ViewRoot != null)
+		{
+			Destroy(m_ViewRoot.gameObject);
+		}
+		m_ViewRoot = null;
+		m_ViewPivot = null;
+		m_ViewMuzzle = null;
+		m_ViewShot = null;
+		m_ViewWeapon = weapon;
+		if (weapon == null || camera == null)
+		{
+			return;
+		}
+		m_ViewSetup = SetupFor(weapon.WeaponType);
+		m_LastAmmo = weapon.ClipAmmo;
+		m_LastFireMode = weapon.FireModeIndex;
+
+		GameObject rootObject = new GameObject("FirstPersonWeapon");
+		m_ViewRoot = rootObject.transform;
+		m_ViewRoot.parent = camera.transform;
+		m_ViewRoot.localPosition = m_ViewSetup.Offset;
+		m_ViewRoot.localRotation = Quaternion.identity;
+		GameObject pivotObject = new GameObject("Pivot");
+		m_ViewPivot = pivotObject.transform;
+		m_ViewPivot.parent = m_ViewRoot;
+		m_ViewPivot.localPosition = Vector3.zero;
+
+		Transform weaponRoot = weapon.transform;
+		int layer = camera.gameObject.layer;
+		Transform muzzle = (weapon.Muzzle != null) ? weapon.Muzzle.transform : null;
+		foreach (MeshFilter filter in weapon.GetComponentsInChildren<MeshFilter>(true))
+		{
+			MeshRenderer source = filter.GetComponent<MeshRenderer>();
+			if (filter.sharedMesh == null || source == null)
+			{
+				continue;
+			}
+			bool isMuzzle = muzzle != null && (filter.transform == muzzle || filter.transform.IsChildOf(muzzle));
+			GameObject copy = new GameObject(isMuzzle ? "Muzzle" : filter.name);
+			copy.layer = layer;
+			copy.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+			MeshRenderer renderer = copy.AddComponent<MeshRenderer>();
+			renderer.sharedMaterials = source.sharedMaterials;
+			renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+			renderer.receiveShadows = false;
+			Transform t = copy.transform;
+			t.parent = m_ViewPivot;
+			t.localPosition = weaponRoot.InverseTransformPoint(filter.transform.position);
+			t.localRotation = Quaternion.Inverse(weaponRoot.rotation) * filter.transform.rotation;
+			t.localScale = Divide(filter.transform.lossyScale, weaponRoot.lossyScale);
+			if (isMuzzle)
+			{
+				m_ViewMuzzle = copy;
+				copy.SetActive(false);
+			}
+		}
+
+		// Line the barrel (grip -> muzzle) up with the view, keeping the gun's top up
+		Vector3 barrel = (muzzle != null) ? weaponRoot.InverseTransformPoint(muzzle.position) : Vector3.forward;
+		if (barrel.sqrMagnitude < 0.0001f)
+		{
+			barrel = Vector3.forward;
+		}
+		m_ViewPivot.localRotation = Quaternion.Inverse(Quaternion.LookRotation(barrel.normalized, Vector3.up));
+		m_ViewPivot.localScale = Vector3.one * m_ViewSetup.Scale;
+		Transform shot = weapon.ShotTransform;
+		if (shot != null)
+		{
+			m_ViewShot = new GameObject("Shoot").transform;
+			m_ViewShot.parent = m_ViewPivot;
+			m_ViewShot.localPosition = weaponRoot.InverseTransformPoint(shot.position);
+			m_ViewShot.localRotation = Quaternion.identity;
+		}
+		rootObject.SetActive(false);
+	}
+}

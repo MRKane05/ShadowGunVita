@@ -39,7 +39,7 @@ public class WeaponShotgun : WeaponBase
 			float num = ((!Owner.IsPlayer || !Owner.IsInCover) ? dispersion : (dispersion * 0.5f));
 			Temp.SetLookRotation(direction);
 			Temp.eulerAngles = new Vector3(Temp.eulerAngles.x + Random.Range(0f - num, num), Temp.eulerAngles.y + Random.Range(0f - num, num), 0f);
-			ProjectileManager.Instance.SpawnProjectile(base.ProjectileType, TransformShot.position, Temp * Vector3.forward, settings);
+			ProjectileManager.Instance.SpawnProjectile(base.ProjectileType, ShotOrigin, Temp * Vector3.forward, settings);
 		}
 	}
 }

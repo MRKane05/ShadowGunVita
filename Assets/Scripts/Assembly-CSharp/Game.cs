@@ -624,18 +624,24 @@ public class Game : MonoBehaviour
 		UnlockMission(chapterId);
 	}
 
+	// Records a finished chapter (1-10 main game, 11-14 DLC) for the chapter select.
+	// The original used the session's Dlc to choose where to write, but chapter select never set Dlc,
+	// so a chapter played from the list after the other campaign was written to the wrong key (a main
+	// chapter after the DLC wrote "MissionsUnlocked1" = chapter - 10, i.e. nothing). It also compared
+	// DLC chapters (11-14) against the stored 1-4, so replaying an early DLC chapter could lower the
+	// DLC progress. Now the campaign comes from the chapter itself and the stored value only goes up.
 	public void UnlockMission(int count)
 	{
-		if (count > GetUnlockedMission(Dlc))
+		if (count <= 0)
 		{
-			if (Dlc == 0)
-			{
-				PlayerPrefs.SetInt("MissionsUnlocked", count);
-			}
-			else
-			{
-				PlayerPrefs.SetInt("MissionsUnlocked" + Dlc, count - 10);
-			}
+			return; // not a campaign level
+		}
+		bool dlc = count > 10;
+		string key = dlc ? "MissionsUnlocked1" : "MissionsUnlocked";
+		int value = dlc ? (count - 10) : count;
+		if (value > PlayerPrefs.GetInt(key, 0))
+		{
+			PlayerPrefs.SetInt(key, value);
 			PlayerPrefs.Save();
 		}
 	}
@@ -710,6 +716,7 @@ public class Game : MonoBehaviour
 	public void StartChapterMode(int index, E_GameDifficulty difficulty)
 	{
 		_GameType = E_GameType.ChapterOnly;
+		Dlc = (index >= 10) ? 1 : 0; // (wasn't set, so it kept whichever campaign was last started)
 		Save_Clear();
 		Save_Load();
 		GameDifficulty = difficulty;

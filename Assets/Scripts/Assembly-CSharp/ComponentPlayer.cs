@@ -276,6 +276,7 @@ public class ComponentPlayer : MonoBehaviour
 		{
 			CreateOrderUse();
 		}
+		CoverPeek = 0f;
 		if (Controls.Move.Enabled && Controls.Move.Direction != Vector3.zero)
 		{
 			bool flag = true;
@@ -356,6 +357,10 @@ public class ComponentPlayer : MonoBehaviour
 			Owner.WeaponComponent.AddAmmoToWeapon(nearestDroppedAmmoClip);
 		}
 	}
+
+	// First person in low cover: how far to peek over the top (0-1). Forward is the vault, so this
+	// has no input yet - FirstPersonView already raises the view by it.
+	public float CoverPeek { get; private set; }
 
 	private void SlowUpdate()
 	{
@@ -497,6 +502,16 @@ public class ComponentPlayer : MonoBehaviour
 
 	private bool m_KickHoldingStop;
 
+	private float m_KickEndTime;
+
+	public bool IsKicking
+	{
+		get
+		{
+			return m_KickHoldingStop || Time.timeSinceLevelLoad < m_KickEndTime;
+		}
+	}
+
 	public bool CanKick()
 	{
 		if (!Owner.IsAlive || Owner.BlackBoard.Stop || Owner.BlackBoard.ComlinkOn || Owner.BlackBoard.BusyAction)
@@ -529,7 +544,17 @@ public class ComponentPlayer : MonoBehaviour
 			return;
 		}
 		m_NextKickTime = Time.timeSinceLevelLoad + KickCooldown;
+		m_KickEndTime = Time.timeSinceLevelLoad + KickDuration;
 		Owner.BlackBoard.Desires.WeaponTriggerOn = false;
+		// First person: no animation and no hold (the body isn't seen), just the camera jolt and the hit
+		FirstPersonView firstPerson = (GameCamera.Instance != null) ? GameCamera.Instance.FirstPerson : null;
+		if (firstPerson != null && firstPerson.IsFirstPerson)
+		{
+			firstPerson.PlayKick();
+			StopCoroutine("KickRoutine");
+			StartCoroutine("KickRoutine");
+			return;
+		}
 		AgentActionPlayAnim action = AgentActionFactory.Create(AgentActionFactory.E_Type.PlayAnim) as AgentActionPlayAnim;
 		action.AnimName = KickAnim;
 		action.IgnoreInterrupts = true;

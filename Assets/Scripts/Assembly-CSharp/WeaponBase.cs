@@ -350,6 +350,29 @@ public abstract class WeaponBase : MonoBehaviour
 	{
 		get
 		{
+			return ShotOrigin;
+		}
+	}
+
+	// The third-person gun's muzzle point
+	public Transform ShotTransform
+	{
+		get
+		{
+			return TransformShot;
+		}
+	}
+
+	// Where shots start: the muzzle, or in first person the on-screen gun's muzzle (FirstPersonView)
+	protected Vector3 ShotOrigin
+	{
+		get
+		{
+			Vector3 origin;
+			if (Owner != null && Owner.IsPlayer && GameCamera.Instance != null && GameCamera.Instance.FirstPerson != null && GameCamera.Instance.FirstPerson.TryGetShotOrigin(this, out origin))
+			{
+				return origin;
+			}
 			return TransformShot.position;
 		}
 	}
@@ -371,6 +394,24 @@ public abstract class WeaponBase : MonoBehaviour
 	}
 
 	private float m_ReloadEndTime;
+
+	private float m_ReloadDuration;
+
+	public float ReloadEndTime
+	{
+		get
+		{
+			return m_ReloadEndTime;
+		}
+	}
+
+	public float ReloadDuration
+	{
+		get
+		{
+			return m_ReloadDuration;
+		}
+	}
 
 	public bool IsReloading
 	{
@@ -511,7 +552,7 @@ public abstract class WeaponBase : MonoBehaviour
 		Temp.eulerAngles = new Vector3(Temp.eulerAngles.x + Random.Range(0f - num, num), Temp.eulerAngles.y + Random.Range(0f - num, num), 0f);
 		Projectile.InitSettings settings = CurrentProjSettings;
 		settings.Agent = Owner;
-		ProjectileManager.Instance.SpawnProjectile(ProjectileType, TransformShot.position, Temp * Vector3.forward, settings);
+		ProjectileManager.Instance.SpawnProjectile(ProjectileType, ShotOrigin, Temp * Vector3.forward, settings);
 	}
 
 	protected virtual void PlaySoundFire()
@@ -561,7 +602,8 @@ public abstract class WeaponBase : MonoBehaviour
 		PlayerSkins.SkinStats stats = PlayerStats;
 		float reloadMul = (stats == null) ? 1f : Mathf.Max(0.1f, stats.Reload);
 		SetBusy(TimeReload * reloadMul);
-		m_ReloadEndTime = Time.timeSinceLevelLoad + TimeReload * reloadMul;
+		m_ReloadDuration = TimeReload * reloadMul;
+		m_ReloadEndTime = Time.timeSinceLevelLoad + m_ReloadDuration;
 		if (IsHeldByPlayer)
 		{
 			// Play the reload animation at the matching speed (it's re-set each reload, so a skin

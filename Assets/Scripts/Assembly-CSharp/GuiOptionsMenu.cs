@@ -99,6 +99,16 @@ public class GuiOptionsMenu : MonoBehaviour
 
 	private static string s_FrameRateEnumName = "FrameRate_Enum";
 
+	// Camera mode (third person / hybrid / first person), on the Sounds page below subtitles.
+	// (FirstPerson_Switch is the older on/off version, still handled if a scene has it.)
+	private GUIBase_Enum m_CameraModeEnum;
+
+	private static string s_CameraModeEnumName = "CameraMode_Enum";
+
+	private GUIBase_Switch m_SwitchFirstPerson;
+
+	private static string s_SwitchFirstPersonName = "FirstPerson_Switch";
+
 	private GUIBase_Button m_BackButton;
 
 	private GUIBase_Button m_CustomiseButton;
@@ -201,6 +211,16 @@ public class GuiOptionsMenu : MonoBehaviour
 		m_LayoutOptSounds.GetWidget(s_LanguageLeftName).m_VisibleOnLayoutShow = false;
 		m_LayoutOptSounds.GetWidget(s_LanguageRightName).m_VisibleOnLayoutShow = false;
 		m_LayoutOptSounds.GetWidget(s_LanguageLabelName).m_VisibleOnLayoutShow = false;
+		if (m_LayoutOptSounds.GetWidget(s_CameraModeEnumName, false) != null)
+		{
+			m_CameraModeEnum = GuiBaseUtils.PrepareEnum(m_LayoutOptSounds, s_CameraModeEnumName, OnCameraModeChanged);
+			m_CameraModeEnum.SetValue(GuiOptions.cameraMode);
+		}
+		else if (m_LayoutOptSounds.GetWidget(s_SwitchFirstPersonName, false) != null)
+		{
+			m_SwitchFirstPerson = GuiBaseUtils.RegisterSwitchDelegate(m_LayoutOptSounds, s_SwitchFirstPersonName, OnFirstPersonChange);
+			m_SwitchFirstPerson.SetValue(GuiOptions.firstPerson);
+		}
 		if (m_LayoutOptSounds.GetWidget(s_FrameRateEnumName, false) != null)
 		{
 			m_FrameRateEnum = GuiBaseUtils.PrepareEnum(m_LayoutOptSounds, s_FrameRateEnumName, OnFrameRateChanged);
@@ -254,6 +274,16 @@ public class GuiOptionsMenu : MonoBehaviour
 		MenuItems[1].Add(GuiBaseUtils.GetButton(m_LayoutOptSounds, "GUI_slider_right"));
 		MenuItems[1].Add(m_SwitchSubtitles.m_Buttons[0]);
 		MenuItems[1].Add(m_SwitchSubtitles.m_Buttons[1]);
+		if (m_CameraModeEnum != null)
+		{
+			MenuItems[1].Add(GuiBaseUtils.GetButton(m_LayoutOptSounds, "CAM_enum_left"));
+			MenuItems[1].Add(GuiBaseUtils.GetButton(m_LayoutOptSounds, "CAM_enum_right"));
+		}
+		if (m_SwitchFirstPerson != null)
+		{
+			MenuItems[1].Add(m_SwitchFirstPerson.m_Buttons[0]);
+			MenuItems[1].Add(m_SwitchFirstPerson.m_Buttons[1]);
+		}
 		MenuItems[2] = new ArrayList();
 		MenuItems[2].Add(GuiBaseUtils.GetButton(m_LayoutOptXperia, "GUI_enum_left"));
 		MenuItems[2].Add(GuiBaseUtils.GetButton(m_LayoutOptXperia, "GUI_enum_right"));
@@ -273,6 +303,14 @@ public class GuiOptionsMenu : MonoBehaviour
 		m_SliderMusic.SetValue(GuiOptions.musicVolume);
 		m_SliderSensitivity.SetValue(GuiOptions.sensitivity);
 		m_SwitchSubtitles.SetValue(GuiOptions.subtitles);
+		if (m_CameraModeEnum != null)
+		{
+			m_CameraModeEnum.SetValue(GuiOptions.cameraMode);
+		}
+		if (m_SwitchFirstPerson != null)
+		{
+			m_SwitchFirstPerson.SetValue(GuiOptions.firstPerson);
+		}
 		m_SwitchYAxis.SetValue(GuiOptions.invertYAxis);
 		m_SwitchLefthanded.SetValue(showTouchOptions ? GuiOptions.leftHandAiming : GuiOptions.leftHandSticks);
 		m_ControlSchemeEnum.SetValue((int)GuiOptions.m_ControlScheme);
@@ -371,6 +409,23 @@ public class GuiOptionsMenu : MonoBehaviour
 		GuiOptions.sensitivity = val;
 	}
 
+	private void OnFirstPersonChange(bool switchValue)
+	{
+		GuiOptions.cameraMode = switchValue ? GuiOptions.CameraHybrid : GuiOptions.CameraThirdPerson;
+		GuiOptions.Save();
+		// Keep the controller cursor on the pressed side, as the other switches do
+		if (switchValue)
+		{
+			MenuSelection++;
+		}
+		else
+		{
+			MenuSelection--;
+		}
+		m_SkipInputFrames = 1;
+		needUpdateSelection = true;
+	}
+
 	private void OnSubtitlesChange(bool switchValue)
 	{
 		GuiOptions.subtitles = switchValue;
@@ -454,6 +509,12 @@ public class GuiOptionsMenu : MonoBehaviour
 		{
 			Player.Instance.Controls.TouchControls.OnControlSchemeChange();
 		}
+	}
+
+	private void OnCameraModeChanged(int val)
+	{
+		GuiOptions.cameraMode = Mathf.Clamp(val, GuiOptions.CameraThirdPerson, GuiOptions.CameraFirstPerson);
+		GuiOptions.Save();
 	}
 
 	private void OnFrameRateChanged(int val)
