@@ -18996,7 +18996,7 @@ Transform:
   m_PrefabInternal: {fileID: 0}
   m_GameObject: {fileID: 302}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -174.13548, y: 47.83091, z: -10}
+  m_LocalPosition: {x: -462.0, y: 47.83091, z: -10}
   m_LocalScale: {x: 0.6083333, y: 0.6083333, z: 0.5}
   m_Children: []
   m_Father: {fileID: 1162}
@@ -19009,7 +19009,7 @@ Transform:
   m_PrefabInternal: {fileID: 0}
   m_GameObject: {fileID: 303}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -317.75284, y: -31.82673, z: -10}
+  m_LocalPosition: {x: -462.0, y: -31.82673, z: -10}
   m_LocalScale: {x: 0.6083333, y: 0.6083333, z: 0.5}
   m_Children: []
   m_Father: {fileID: 1162}
@@ -48161,7 +48161,7 @@ MonoBehaviour:
   m_Text: INGAME SUBTITLES
   m_TextDyn: INGAME SUBTITLES
   m_Font: {fileID: 2953}
-  m_AnchorPoint: 4
+  m_AnchorPoint: 3
   m_Alignment: 0
   m_LineSpace2: 0
   m_UseFontExGen: 0
@@ -48202,7 +48202,7 @@ MonoBehaviour:
   m_Text: SOUND VOLUME
   m_TextDyn: MUSIC VOLUME
   m_Font: {fileID: 2953}
-  m_AnchorPoint: 4
+  m_AnchorPoint: 3
   m_Alignment: 0
   m_LineSpace2: 0
   m_UseFontExGen: 0
@@ -71041,8 +71041,8 @@ Transform:
   m_PrefabInternal: {fileID: 0}
   m_GameObject: {fileID: 3773}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -443.31924, y: -137.95026, z: -12.5}
-  m_LocalScale: {x: 0.75, y: 0.75, z: 0.75}
+  m_LocalPosition: {x: -462.0, y: -137.95026, z: -12.5}
+  m_LocalScale: {x: 0.6083333, y: 0.6083333, z: 0.75}
   m_Children: []
   m_Father: {fileID: 1162}
   m_RootOrder: 1
@@ -71062,7 +71062,7 @@ MonoBehaviour:
   m_Text: 'FRAME RATE'
   m_TextDyn: 'FRAME RATE'
   m_Font: {fileID: 2953}
-  m_AnchorPoint: 4
+  m_AnchorPoint: 3
   m_Alignment: 0
   m_LineSpace2: 0
   m_UseFontExGen: 0
@@ -71125,7 +71125,7 @@ Transform:
   m_PrefabInternal: {fileID: 0}
   m_GameObject: {fileID: 3817}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -174.13548, y: 126.8309, z: -10.0}
+  m_LocalPosition: {x: -462.0, y: 126.8309, z: -10.0}
   m_LocalScale: {x: 0.6083333, y: 0.6083333, z: 0.5}
   m_Children: []
   m_Father: {fileID: 1162}
@@ -71143,10 +71143,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_TextID: 0
-  m_Text: 'CAMERA'
-  m_TextDyn: 'CAMERA'
+  m_Text: 'CAMERA VIEW'
+  m_TextDyn: 'CAMERA VIEW'
   m_Font: {fileID: 2953}
-  m_AnchorPoint: 4
+  m_AnchorPoint: 3
   m_Alignment: 0
   m_LineSpace2: 0
   m_UseFontExGen: 0
@@ -71941,7 +71941,7 @@ GameObject:
   - component: {fileID: 3858}
   - component: {fileID: 3859}
   m_Layer: 0
-  m_Name: Label_FirstPerson
+  m_Name: Label_FpsPure
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -71972,8 +71972,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_TextID: 0
-  m_Text: 'FIRST PERSON'
-  m_TextDyn: 'FIRST PERSON'
+  m_Text: 'FPS PURE'
+  m_TextDyn: 'FPS PURE'
   m_Font: {fileID: 2953}
   m_AnchorPoint: 4
   m_Alignment: 0
@@ -72025,7 +72025,7 @@ GameObject:
   - component: {fileID: 3863}
   - component: {fileID: 3864}
   m_Layer: 0
-  m_Name: Label_Hybrid
+  m_Name: Label_FpsHybrid
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -72056,8 +72056,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_TextID: 0
-  m_Text: 'HYBRID'
-  m_TextDyn: 'HYBRID'
+  m_Text: 'FPS HYBRID'
+  m_TextDyn: 'FPS HYBRID'
   m_Font: {fileID: 2953}
   m_AnchorPoint: 4
   m_Alignment: 0

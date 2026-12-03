@@ -27733,7 +27733,7 @@ Transform:
   m_PrefabInternal: {fileID: 0}
   m_GameObject: {fileID: 780}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -317.75284, y: -31.82673, z: -10}
+  m_LocalPosition: {x: -462, y: -31.82673, z: -10}
   m_LocalScale: {x: 0.6083333, y: 0.6083333, z: 0.5}
   m_Children: []
   m_Father: {fileID: 1770}
@@ -27746,7 +27746,7 @@ Transform:
   m_PrefabInternal: {fileID: 0}
   m_GameObject: {fileID: 781}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -174.13548, y: 47.83091, z: -10}
+  m_LocalPosition: {x: -462, y: 47.83091, z: -10}
   m_LocalScale: {x: 0.6083333, y: 0.6083333, z: 0.5}
   m_Children: []
   m_Father: {fileID: 1770}
@@ -81405,7 +81405,7 @@ MonoBehaviour:
   m_Text: SOUND VOLUME
   m_TextDyn: MUSIC VOLUME
   m_Font: {fileID: 3998}
-  m_AnchorPoint: 4
+  m_AnchorPoint: 3
   m_Alignment: 0
   m_LineSpace2: 0
   m_UseFontExGen: 0
@@ -81446,7 +81446,7 @@ MonoBehaviour:
   m_Text: INGAME SUBTITLES
   m_TextDyn: INGAME SUBTITLES
   m_Font: {fileID: 3998}
-  m_AnchorPoint: 4
+  m_AnchorPoint: 3
   m_Alignment: 0
   m_LineSpace2: 0
   m_UseFontExGen: 0
@@ -89575,7 +89575,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Version 0.67
+  m_Text: Version 0.071
 --- !u!222 &318932337
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -97106,8 +97106,8 @@ Transform:
   m_PrefabInternal: {fileID: 0}
   m_GameObject: {fileID: 1659281281}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -355.39612, y: -114.01761, z: -10}
-  m_LocalScale: {x: 0.6, y: 0.6, z: 0.6}
+  m_LocalPosition: {x: -462, y: -114.01761, z: -10}
+  m_LocalScale: {x: 0.6083333, y: 0.6083333, z: 0.6}
   m_Children: []
   m_Father: {fileID: 1770}
   m_RootOrder: 7
@@ -97127,7 +97127,7 @@ MonoBehaviour:
   m_Text: FRAME RATE
   m_TextDyn: FRAME RATE
   m_Font: {fileID: 3998}
-  m_AnchorPoint: 4
+  m_AnchorPoint: 3
   m_Alignment: 0
   m_LineSpace2: 0
   m_UseFontExGen: 0
@@ -97177,7 +97177,7 @@ Transform:
   m_PrefabInternal: {fileID: 0}
   m_GameObject: {fileID: 1659281325}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -174.13548, y: 126.8309, z: -10}
+  m_LocalPosition: {x: -462, y: 126.8309, z: -10}
   m_LocalScale: {x: 0.6083333, y: 0.6083333, z: 0.5}
   m_Children: []
   m_Father: {fileID: 1770}
@@ -97195,10 +97195,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_TextID: 0
-  m_Text: CAMERA
-  m_TextDyn: CAMERA
+  m_Text: CAMERA VIEW
+  m_TextDyn: CAMERA VIEW
   m_Font: {fileID: 3998}
-  m_AnchorPoint: 4
+  m_AnchorPoint: 3
   m_Alignment: 0
   m_LineSpace2: 0
   m_UseFontExGen: 0
@@ -97824,7 +97824,7 @@ GameObject:
   - component: {fileID: 1659281361}
   - component: {fileID: 1659281362}
   m_Layer: 0
-  m_Name: Label_English
+  m_Name: Label_ThirdPerson
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -97855,8 +97855,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_TextID: 0
-  m_Text: 30 FPS
-  m_TextDyn: 30 FPS
+  m_Text: THIRD PERSON
+  m_TextDyn: THIRD PERSON
   m_Font: {fileID: 3998}
   m_AnchorPoint: 4
   m_Alignment: 0
@@ -97895,7 +97895,7 @@ GameObject:
   - component: {fileID: 1659281366}
   - component: {fileID: 1659281367}
   m_Layer: 0
-  m_Name: Label_French
+  m_Name: Label_FpsPure
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -97926,8 +97926,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_TextID: 0
-  m_Text: UNCAPPED
-  m_TextDyn: UNCAPPED
+  m_Text: FPS PURE
+  m_TextDyn: FPS PURE
   m_Font: {fileID: 3998}
   m_AnchorPoint: 4
   m_Alignment: 0
@@ -97966,7 +97966,7 @@ GameObject:
   - component: {fileID: 1659281371}
   - component: {fileID: 1659281372}
   m_Layer: 0
-  m_Name: Label_German
+  m_Name: Label_FpsHybrid
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -97997,8 +97997,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_TextID: 0
-  m_Text: 60 FPS
-  m_TextDyn: 60 FPS
+  m_Text: FPS HYBRID
+  m_TextDyn: FPS HYBRID
   m_Font: {fileID: 3998}
   m_AnchorPoint: 4
   m_Alignment: 0

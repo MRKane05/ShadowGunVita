@@ -1114,6 +1114,68 @@ public class GuiHUD : MonoBehaviour
 		ShowMessage(E_HudMessageType.E_015_SkinUnlocked, false);
 	}
 
+	// Camera view name (Select on the Vita, F9 in the editor), shown in the "checkpoint reached" slot
+	// for ViewModeHoldTime, then faded out. Pressing again swaps the text and restarts the timer.
+	// The checkpoint text is put back afterwards.
+	public static float ViewModeHoldTime = 2f;
+
+	public static float ViewModeFadeTime = 0.75f;
+
+	private Coroutine m_ViewModeRoutine;
+
+	private float m_ViewModeShownAt;
+
+	private GUIBase_Label m_ViewModeLabel;
+
+	private int m_ViewModeLabelTextID;
+
+	public void ShowViewModeMessage(string text)
+	{
+		GUIBase_Layout layout = (m_LayoutMessage != null) ? m_LayoutMessage[(int)E_HudMessageType.E_002_Checkpoint] : null;
+		if (layout == null)
+		{
+			return;
+		}
+		if (m_ViewModeLabel == null)
+		{
+			m_ViewModeLabel = layout.GetComponentInChildren<GUIBase_Label>(true);
+			if (m_ViewModeLabel == null)
+			{
+				return;
+			}
+			m_ViewModeLabelTextID = m_ViewModeLabel.m_TextID;
+		}
+		m_ViewModeLabel.SetNewText(text);
+		m_ViewModeShownAt = Time.unscaledTime;
+		layout.m_FadeAlpha = 1f;
+		ShowMessage(E_HudMessageType.E_002_Checkpoint, true);
+		if (m_ViewModeRoutine == null)
+		{
+			m_ViewModeRoutine = StartCoroutine(_ViewModeMessage(layout));
+		}
+	}
+
+	private IEnumerator _ViewModeMessage(GUIBase_Layout layout)
+	{
+		while (true)
+		{
+			float t = Time.unscaledTime - m_ViewModeShownAt - ViewModeHoldTime;
+			if (t >= ViewModeFadeTime)
+			{
+				break;
+			}
+			layout.m_FadeAlpha = (t <= 0f) ? 1f : (1f - t / Mathf.Max(0.01f, ViewModeFadeTime));
+			yield return null;
+		}
+		ShowMessage(E_HudMessageType.E_002_Checkpoint, false);
+		layout.m_FadeAlpha = 1f;
+		if (m_ViewModeLabel != null && m_ViewModeLabelTextID != 0)
+		{
+			m_ViewModeLabel.SetNewText(m_ViewModeLabelTextID);
+		}
+		m_ViewModeRoutine = null;
+	}
+
 	private IEnumerator _ShowMessageTimed(E_HudMessageType message, float time)
 	{
 		ShowMessage(message, true);

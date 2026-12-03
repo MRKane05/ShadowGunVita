@@ -15,7 +15,8 @@ using UnityEngine;
 //     mode also cover and rolls), the view blends to the normal third-person camera and back.
 //   - First person mode keeps the view in low cover: the eye sits just below the top of the cover,
 //     rises over it when firing (or partway when peeking), and leans out at the cover's
-//     ends. High cover still uses the third-person camera. Rolls stay in first person with a dip.
+//     ends. High cover stays in first person too: standing eye height, shuffling along the wall, and
+//     leaning out past the edge to fire. Rolls stay in first person with a dip.
 // The camera's game logic is unchanged: shots already aim from the camera along the crosshair.
 //
 // Tuning: the public fields below can be adjusted on the game camera's FirstPersonView component
@@ -41,6 +42,14 @@ public class FirstPersonView : MonoBehaviour
 
 		public float Scale = 1f;
 
+		// Optional hand-set Pivot (the child that lines the model up): when on, these replace the
+		// automatic barrel alignment. Copy them from the Pivot's Transform in the Inspector.
+		public bool OverridePivot;
+
+		public Vector3 PivotPosition = Vector3.zero;
+
+		public Vector3 PivotEuler = Vector3.zero;
+
 		public ReloadStyle Reload = ReloadStyle.TiltJolt;
 
 		public WeaponSetup(E_WeaponType weapon, ReloadStyle reload)
@@ -50,7 +59,7 @@ public class FirstPersonView : MonoBehaviour
 		}
 	}
 
-	public float EyeHeight = 1.62f;
+	public float EyeHeight = 1.85f;
 
 	public float EyeForward = 0.12f; // just ahead of where the head would be
 
@@ -98,11 +107,17 @@ public class FirstPersonView : MonoBehaviour
 	// Low cover (first person mode)
 	public float CoverEyeBelowTop = 0.0f; //0.12f; // hiding: eye this far below the top of the cover
 
-	public float CoverPopAbove = 0.6f; // firing over the top: eye this far above it
+	public float CoverPopAbove = 0.3f; // firing over the top: eye this far above it
 
 	public float CoverPeekAbove = 0.06f; // peeking fully: eyes just over the top
 
-	public float CoverLeanOut = 0.6f; // firing from the end of a low cover: sideways lean
+	public float CoverLeanOut = 0.85f; // firing from the end of a cover: sideways lean
+
+	public float CoverEdgePeek = 0.2f; // hiding at the end of a cover: already leaning out this far, to see past it
+
+	public float CoverShotForward = 0.25f; // in cover, shots start this far ahead of the eye (screen centre)
+
+	public float CoverLeanRoll = 7f; // degrees the view tilts when leaning out of either kind of cover
 
 	public float CoverPeekLean = 0.3f; // peeking at the end of a low cover: smaller lean
 
@@ -112,9 +127,12 @@ public class FirstPersonView : MonoBehaviour
 
 	public float CoverEyeSmoothing = 6f; // getting into and out of cover
 
-	public float CoverGunLower = 0.09f; // the gun is held low while hiding
+	// Hiding in cover (and during rolls) the gun moves to this "down" pose, so it doesn't poke through
+	// the wall: an offset (metres, camera space) and a rotation (degrees; positive X tips the muzzle down,
+	// Y turns it left/right, Z rolls it). Peeking lowers it less, firing brings it fully up.
+	public Vector3 CoverGunOffset = new Vector3(0.3f, -0.09f, 0f);
 
-	public float CoverGunTilt = 12f;
+	public Vector3 CoverGunEuler = new Vector3(12f, -60f, 0f);
 
 	// Talking on the comlink (dialogue that makes the player walk): the gun is raised muzzle-up and
 	// pulled in towards the chest, then lowered back when the dialogue ends
@@ -125,7 +143,7 @@ public class FirstPersonView : MonoBehaviour
 	public float ComlinkBlendTime = 0.4f;
 
 	// Fire mode change: a quick clockwise twitch of the gun
-	public float FireModeTwitchRoll = 9f; // degrees clockwise at the peak
+	public float FireModeTwitchRoll = 4f; // degrees clockwise at the peak
 
 	public float FireModeTwitchLift = 0.015f;
 
@@ -139,7 +157,12 @@ public class FirstPersonView : MonoBehaviour
 
 	public float KickRecover = 9f;
 
-	public float SwitchDrop = 0.32f;
+	// Weapon switch: the gun drops to this "down" pose while the switch plays (the model swaps out of
+	// sight), then comes back up. Offset in metres (camera space); rotation in degrees (positive X tips
+	// the muzzle down, Y turns it, Z rolls it).
+	public Vector3 SwitchGunOffset = new Vector3(0f, -0.32f, 0f);
+
+	public Vector3 SwitchGunEuler = new Vector3(20f, 0f, 0f);
 
 	public int HiddenLayer = 25; // an unused layer: the player's body and third-person gun go here
 
@@ -148,9 +171,9 @@ public class FirstPersonView : MonoBehaviour
 		new WeaponSetup(E_WeaponType.SMG, ReloadStyle.TiltJolt),
 		new WeaponSetup(E_WeaponType.Shotgun, ReloadStyle.ShellKicks),
 		new WeaponSetup(E_WeaponType.GrenadeLauncher, ReloadStyle.MuzzleUp),
-		new WeaponSetup(E_WeaponType.RocketLauncher, ReloadStyle.MuzzleUp) { Offset = new Vector3(0.251f, -0.25f, -0.04f) },
+		new WeaponSetup(E_WeaponType.RocketLauncher, ReloadStyle.MuzzleUp) { Offset = new Vector3(0.251f, -0.25f, -0.04f), OverridePivot = true, PivotPosition = new Vector3(0.1f, -0.15f, -0.1f), PivotEuler = new Vector3(-0.294f, 9.961f, -0.052f) },
 		new WeaponSetup(E_WeaponType.PlasmaRifle, ReloadStyle.DipTwist),
-		new WeaponSetup(E_WeaponType.Gatling, ReloadStyle.TiltJolt) { Offset = new Vector3(0.241f, -0.31f, -0.04f), Scale = 0.85f }
+		new WeaponSetup(E_WeaponType.Gatling, ReloadStyle.TiltJolt) { Offset = new Vector3(0.241f, -0.31f, -0.04f), Scale = 0.85f, OverridePivot = true, PivotPosition = new Vector3(0.01f, 0.05f, 0f), PivotEuler = new Vector3(-6.18f, 5.02f, 11.42f) }
 	};
 
 	private float m_Blend;
@@ -217,6 +240,10 @@ public class FirstPersonView : MonoBehaviour
 
 	private float m_Roll;
 
+	private float m_EdgeLean; // current sideways lean at a cover's end (metres)
+
+	private float m_EdgeSide = 1f; // +1 right end, -1 left end
+
 	private float m_Comlink;
 
 	private int m_LastFireMode = -1;
@@ -264,6 +291,11 @@ public class FirstPersonView : MonoBehaviour
 			GuiOptions.cameraMode = (GuiOptions.cameraMode + 1) % 3; // third -> hybrid -> first
 			GuiOptions.Save();
 			Debug.Log("Camera mode: " + GuiOptions.cameraMode);
+			if (GuiHUD.Instance != null)
+			{
+				string[] names = { "THIRD PERSON", "FPS HYBRID", "FPS PURE" }; // as in the options
+				GuiHUD.Instance.ShowViewModeMessage(names[Mathf.Clamp(GuiOptions.cameraMode, 0, 2)]);
+			}
 		}
 		AgentHuman owner = (Player.Instance != null) ? Player.Instance.Owner : null;
 		bool want = GuiOptions.firstPerson && owner != null && Allowed(owner);
@@ -298,8 +330,9 @@ public class FirstPersonView : MonoBehaviour
 		m_InCover = cover != null && !(animState is AnimStateCoverLeave);
 		float feet = body.position.y;
 		float hideY = feet + EyeHeight;
-		if (m_InCover)
+		if (m_InCover && !cover.IsStandAllowed)
 		{
+			// low cover: just below its top (high cover keeps the standing eye height)
 			hideY = Mathf.Clamp(CoverTop(owner, cover) - CoverEyeBelowTop, feet + 0.75f, feet + EyeHeight);
 		}
 		if (!m_EyeYSet || before <= 0f)
@@ -323,23 +356,31 @@ public class FirstPersonView : MonoBehaviour
 		m_CoverAim = Mathf.MoveTowards(m_CoverAim, coverAiming ? 1f : 0f, Time.deltaTime / Mathf.Max(0.05f, CoverPopTime));
 		float peekInput = (m_InCover && Player.Instance != null) ? Player.Instance.CoverPeek : 0f;
 		m_Peek = Mathf.MoveTowards(m_Peek, peekInput, 3f * Time.deltaTime);
-		if (cover != null && (m_CoverAim > 0f || m_Peek > 0f))
+		float aimS = Mathf.SmoothStep(0f, 1f, m_CoverAim);
+		float peekS = Mathf.SmoothStep(0f, 1f, m_Peek);
+		E_CoverDirection coverPosition = (cover != null) ? owner.BlackBoard.CoverPosition : E_CoverDirection.Unknown;
+		bool atEdge = m_InCover && (coverPosition == E_CoverDirection.Left || coverPosition == E_CoverDirection.Right);
+		float leanTarget = 0f;
+		if (atEdge)
 		{
-			float aimS = Mathf.SmoothStep(0f, 1f, m_CoverAim);
-			float peekS = Mathf.SmoothStep(0f, 1f, m_Peek);
+			// At either end of low or high cover: a little way out already, all the way out to fire
+			m_EdgeSide = (coverPosition == E_CoverDirection.Left) ? -1f : 1f;
+			leanTarget = Mathf.Lerp(Mathf.Max(CoverEdgePeek, CoverPeekLean * peekS), CoverLeanOut, aimS);
+		}
+		m_EdgeLean = Mathf.MoveTowards(m_EdgeLean, leanTarget, 3f * Time.deltaTime);
+		if (m_EdgeLean > 0f && cover != null)
+		{
+			eye += cover.Right * (m_EdgeSide * m_EdgeLean);
+			float tilt = CoverLeanRoll * Mathf.Clamp01(m_EdgeLean / Mathf.Max(0.01f, CoverLeanOut));
+			look = look * Quaternion.Euler(0f, 0f, -m_EdgeSide * tilt); // tilt into the lean
+		}
+		if (m_InCover && !atEdge && !cover.IsStandAllowed && (m_CoverAim > 0f || m_Peek > 0f))
+		{
+			// Middle of low cover: rise over the top
 			float top = CoverTop(owner, cover);
-			E_CoverDirection coverPosition = owner.BlackBoard.CoverPosition;
-			if (coverPosition == E_CoverDirection.Left || coverPosition == E_CoverDirection.Right)
-			{
-				Vector3 outward = (coverPosition == E_CoverDirection.Left) ? cover.Left : cover.Right;
-				eye += outward * Mathf.Lerp(CoverPeekLean * peekS, CoverLeanOut, aimS);
-			}
-			else
-			{
-				float popY = Mathf.Min(top + CoverPopAbove, feet + EyeHeight);
-				float peekY = Mathf.Min(top + CoverPeekAbove, feet + EyeHeight);
-				eye.y += Mathf.Lerp(Mathf.Max(0f, peekY - m_EyeY) * peekS, Mathf.Max(0f, popY - m_EyeY), aimS);
-			}
+			float popY = Mathf.Min(top + CoverPopAbove, feet + EyeHeight);
+			float peekY = Mathf.Min(top + CoverPeekAbove, feet + EyeHeight);
+			eye.y += Mathf.Lerp(Mathf.Max(0f, peekY - m_EyeY) * peekS, Mathf.Max(0f, popY - m_EyeY), aimS);
 		}
 
 		// Rolls (first person mode): the eye drops low and comes back up
@@ -400,7 +441,7 @@ public class FirstPersonView : MonoBehaviour
 	}
 
 	// Hybrid: first person only while walking, standing, flinching, switching weapons or kicking.
-	// First person mode adds rolls and low cover (getting in, moving along it, firing, getting out).
+	// First person mode adds rolls and cover, low and high (getting in, moving along it, firing, getting out).
 	private bool Allowed(AgentHuman owner)
 	{
 		if (!owner.IsAlive)
@@ -412,9 +453,9 @@ public class FirstPersonView : MonoBehaviour
 		Cover cover = CurrentCover(owner);
 		if (cover != null || owner.IsEnteringToCover)
 		{
-			if (!full || cover == null || cover.IsStandAllowed)
+			if (!full || cover == null)
 			{
-				return false; // hybrid mode, or high cover: third person
+				return false; // hybrid mode: third person in cover
 			}
 			return state == null || state is AnimStateCoverEnter || state is AnimStateCoverMove || state is AnimStateCoverFire || state is AnimStateCoverLeave || state is AnimStateIdle || state is AnimStateMove || state is AnimStateGoTo || state is AnimStateGoToWithoutNavmesh || state is AnimStateInjury || state is AnimStateWeaponChange;
 		}
@@ -571,6 +612,19 @@ public class FirstPersonView : MonoBehaviour
 			return false;
 		}
 		Vector3 eye = m_Camera.transform.position;
+		if (m_InCover)
+		{
+			// In cover the on-screen gun can be behind the wall (especially leaning out to the left), so
+			// shots start from the centre of the screen instead, a little ahead of the eye
+			Vector3 ahead = m_Camera.transform.forward;
+			origin = eye + ahead * CoverShotForward;
+			RaycastHit blocked;
+			if (RaycastWorld(eye, ahead, CoverShotForward, out blocked))
+			{
+				origin = eye + ahead * Mathf.Max(0f, blocked.distance - 0.05f);
+			}
+			return true;
+		}
 		Vector3 toMuzzle = m_ViewShot.position - eye;
 		float distance = toMuzzle.magnitude;
 		origin = m_ViewShot.position;
@@ -650,7 +704,7 @@ public class FirstPersonView : MonoBehaviour
 		// Weapon switch: down while the switch plays, back up after (the model swaps while lowered)
 		AnimState state = (owner.AnimComponent != null) ? owner.AnimComponent.CurrentAnimState : null;
 		m_Switch = Mathf.MoveTowards(m_Switch, (state is AnimStateWeaponChange) ? 1f : 0f, 5f * dt);
-		float switchDrop = Mathf.SmoothStep(0f, 1f, m_Switch) * SwitchDrop;
+		float switchDown = Mathf.SmoothStep(0f, 1f, m_Switch);
 
 		// The player's kick: tucks the gun down a little
 		m_KickAction = Mathf.MoveTowards(m_KickAction, (Player.Instance != null && Player.Instance.IsKicking) ? 1f : 0f, 6f * dt);
@@ -683,8 +737,10 @@ public class FirstPersonView : MonoBehaviour
 		Vector3 position = m_ViewSetup.Offset + bob + reloadPos + ComlinkGunOffset * comlink;
 		position.y += FireModeTwitchLift * twitch;
 		position.z -= KickBack * kick;
-		position.y -= switchDrop + 0.08f * Mathf.SmoothStep(0f, 1f, m_KickAction) + CoverGunLower * lower;
-		Quaternion rotation = Quaternion.Euler(m_ViewSetup.Euler) * Quaternion.Euler(m_Sway.x, m_Sway.y, 0f) * Quaternion.Euler(-KickPitch * kick + CoverGunTilt * lower, 0f, 0f) * Quaternion.Euler(reloadEuler) * Quaternion.Euler(ComlinkGunEuler * comlink) * Quaternion.Euler(0f, 0f, -FireModeTwitchRoll * twitch);
+		position.y -= 0.08f * Mathf.SmoothStep(0f, 1f, m_KickAction);
+		position += SwitchGunOffset * switchDown;
+		position += CoverGunOffset * lower;
+		Quaternion rotation = Quaternion.Euler(m_ViewSetup.Euler) * Quaternion.Euler(m_Sway.x, m_Sway.y, 0f) * Quaternion.Euler(-KickPitch * kick, 0f, 0f) * Quaternion.Euler(CoverGunEuler * lower) * Quaternion.Euler(SwitchGunEuler * switchDown) * Quaternion.Euler(reloadEuler) * Quaternion.Euler(ComlinkGunEuler * comlink) * Quaternion.Euler(0f, 0f, -FireModeTwitchRoll * twitch);
 		m_ViewRoot.localPosition = position;
 		m_ViewRoot.localRotation = rotation;
 		m_ViewPivot.localScale = Vector3.one * m_ViewSetup.Scale;
@@ -826,6 +882,11 @@ public class FirstPersonView : MonoBehaviour
 			barrel = Vector3.forward;
 		}
 		m_ViewPivot.localRotation = Quaternion.Inverse(Quaternion.LookRotation(barrel.normalized, Vector3.up));
+		if (m_ViewSetup.OverridePivot)
+		{
+			m_ViewPivot.localPosition = m_ViewSetup.PivotPosition;
+			m_ViewPivot.localRotation = Quaternion.Euler(m_ViewSetup.PivotEuler);
+		}
 		m_ViewPivot.localScale = Vector3.one * m_ViewSetup.Scale;
 		Transform shot = weapon.ShotTransform;
 		if (shot != null)
