@@ -122,6 +122,14 @@ public class FirstPersonView : MonoBehaviour
 
 	public float KickBodyScale = 1.25f;
 
+	// ...and swung around the camera by the player's look pitch, so looking down (or up) the body keeps
+	// the same place relative to the view and the torso stays behind the camera. 1 = fully follows,
+	// 0 = off; KickBodyPitchMax limits the swing (degrees). The kick's own camera dip isn't followed,
+	// so the leg still comes into view.
+	public float KickBodyPitchFollow = 1f;
+
+	public float KickBodyPitchMax = 70f;
+
 	// Low cover (first person mode)
 	public float CoverEyeBelowTop = 0.0f; //0.12f; // hiding: eye this far below the top of the cover
 
@@ -279,6 +287,14 @@ public class FirstPersonView : MonoBehaviour
 	private Vector3 m_BodyBoneBase; // its position before the push
 
 	private Vector3 m_BodyBoneWritten; // what was last written (to tell whether the animation set it since)
+
+	private Quaternion m_BodyBoneBaseRot;
+
+	private Quaternion m_BodyBoneWrittenRot;
+
+	private Transform m_KickCamera;
+
+	private float m_KickPitch;
 
 	private int m_LastFireMode = -1;
 
@@ -470,6 +486,8 @@ public class FirstPersonView : MonoBehaviour
 		{
 			camera.nearClipPlane = NearClip;
 			HideBody(owner, camera);
+			m_KickCamera = cameraRig;
+			m_KickPitch = Mathf.DeltaAngle(0f, aim.x); // looking down is positive
 			ShowKickLegs(owner, KickShowsLegs && IsKickAnim(animState));
 		}
 		else
@@ -648,6 +666,8 @@ public class FirstPersonView : MonoBehaviour
 					m_BodyBoneScale = m_BodyBone.localScale;
 					m_BodyBoneBase = m_BodyBone.localPosition;
 					m_BodyBoneWritten = new Vector3(float.NaN, 0f, 0f); // nothing written yet
+					m_BodyBoneBaseRot = m_BodyBone.localRotation;
+					m_BodyBoneWrittenRot = new Quaternion(0f, 0f, 0f, 0f);
 				}
 				foreach (KeyValuePair<GameObject, int> pair in m_HiddenObjects)
 				{
@@ -670,6 +690,12 @@ public class FirstPersonView : MonoBehaviour
 				{
 					m_BodyBoneBase = current;
 				}
+				Quaternion currentRot = m_BodyBone.localRotation;
+				if (currentRot != m_BodyBoneWrittenRot)
+				{
+					m_BodyBoneBaseRot = currentRot;
+				}
+				m_BodyBone.localRotation = m_BodyBoneBaseRot;
 				Vector3 back = -owner.Transform.forward;
 				if (m_BodyBone.parent != null)
 				{
@@ -677,8 +703,22 @@ public class FirstPersonView : MonoBehaviour
 				}
 				back.Normalize();
 				m_BodyBone.localPosition = m_BodyBoneBase + back * KickBodyBack;
-				m_BodyBoneWritten = m_BodyBone.localPosition;
 				m_BodyBone.localScale = m_BodyBoneScale * KickBodyScale;
+				// Swing the body around the camera by the look pitch
+				if (m_KickCamera != null && KickBodyPitchFollow != 0f)
+				{
+					float pitch = Mathf.Clamp(m_KickPitch * KickBodyPitchFollow, -KickBodyPitchMax, KickBodyPitchMax);
+					Vector3 right = Vector3.Cross(Vector3.up, owner.Transform.forward);
+					if (right.sqrMagnitude > 0.0001f)
+					{
+						Quaternion swing = Quaternion.AngleAxis(pitch, right.normalized);
+						Vector3 pivot = m_KickCamera.position;
+						m_BodyBone.position = pivot + swing * (m_BodyBone.position - pivot);
+						m_BodyBone.rotation = swing * m_BodyBone.rotation;
+					}
+				}
+				m_BodyBoneWritten = m_BodyBone.localPosition;
+				m_BodyBoneWrittenRot = m_BodyBone.localRotation;
 			}
 		}
 		else if (m_LegsShown)
@@ -693,6 +733,7 @@ public class FirstPersonView : MonoBehaviour
 			{
 				m_BodyBone.localScale = m_BodyBoneScale;
 				m_BodyBone.localPosition = m_BodyBoneBase;
+				m_BodyBone.localRotation = m_BodyBoneBaseRot;
 			}
 			m_BodyBone = null;
 			foreach (KeyValuePair<GameObject, int> pair in m_HiddenObjects)
