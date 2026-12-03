@@ -546,14 +546,18 @@ public class ComponentPlayer : MonoBehaviour
 		m_NextKickTime = Time.timeSinceLevelLoad + KickCooldown;
 		m_KickEndTime = Time.timeSinceLevelLoad + KickDuration;
 		Owner.BlackBoard.Desires.WeaponTriggerOn = false;
-		// First person: no animation and no hold (the body isn't seen), just the camera jolt and the hit
+		// First person: the camera jolt. With KickShowsLegs the animation plays as normal and the view
+		// shows the legs only (FirstPersonView); without it there's no animation and no hold.
 		FirstPersonView firstPerson = (GameCamera.Instance != null) ? GameCamera.Instance.FirstPerson : null;
 		if (firstPerson != null && firstPerson.IsFirstPerson)
 		{
 			firstPerson.PlayKick();
-			StopCoroutine("KickRoutine");
-			StartCoroutine("KickRoutine");
-			return;
+			if (!firstPerson.KickShowsLegs)
+			{
+				StopCoroutine("KickRoutine");
+				StartCoroutine("KickRoutine");
+				return;
+			}
 		}
 		AgentActionPlayAnim action = AgentActionFactory.Create(AgentActionFactory.E_Type.PlayAnim) as AgentActionPlayAnim;
 		action.AnimName = KickAnim;

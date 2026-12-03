@@ -104,6 +104,24 @@ public class FirstPersonView : MonoBehaviour
 
 	public float KickJoltTime = 0.35f;
 
+	// Kick legs (test): the kick animation plays on the hidden body, which is shown during the kick with
+	// everything from the chest up shrunk away (arms, head and gun hang off the chest bone), so mainly
+	// the legs are seen. The view dips further so the kicking leg comes into sight.
+	public bool KickShowsLegs = true;
+
+	public float KickLegsPitch = 12f;
+
+	public string KickHideBone = "pelvis/stomach/Ribs/chest"; // shoulders, arms, neck, head and gun hang off it
+
+	// During the kick the whole body (from KickBodyBone) is also pushed back and scaled up, so the leg
+	// reaches further into view and most of the body sits behind the camera. The push is in the same
+	// units as that bone's Position in the Inspector, straight back from the way the player faces.
+	public string KickBodyBone = "pelvis";
+
+	public float KickBodyBack = 0.133f;
+
+	public float KickBodyScale = 1.25f;
+
 	// Low cover (first person mode)
 	public float CoverEyeBelowTop = 0.0f; //0.12f; // hiding: eye this far below the top of the cover
 
@@ -246,6 +264,22 @@ public class FirstPersonView : MonoBehaviour
 
 	private float m_Comlink;
 
+	private bool m_LegsShown;
+
+	private AnimState m_KickState; // the kick's PlayAnim state, held until the animation has finished
+
+	private Transform m_LegsHiddenBone;
+
+	private Vector3 m_LegsHiddenBoneScale;
+
+	private Transform m_BodyBone;
+
+	private Vector3 m_BodyBoneScale;
+
+	private Vector3 m_BodyBoneBase; // its position before the push
+
+	private Vector3 m_BodyBoneWritten; // what was last written (to tell whether the animation set it since)
+
 	private int m_LastFireMode = -1;
 
 	private float m_FireModeTwitchStart = -10f;
@@ -317,6 +351,10 @@ public class FirstPersonView : MonoBehaviour
 
 		if (s <= 0f || owner == null)
 		{
+			if (owner != null)
+			{
+				ShowKickLegs(owner, false);
+			}
 			RestoreHidden();
 			ShowViewModel(false);
 			m_EyeYSet = false;
@@ -421,7 +459,7 @@ public class FirstPersonView : MonoBehaviour
 		if (jolt >= 0f && jolt < KickJoltTime)
 		{
 			float punch = Mathf.Sin(jolt / KickJoltTime * Mathf.PI);
-			look = look * Quaternion.Euler(KickJoltPitch * punch, 0f, 0f);
+			look = look * Quaternion.Euler((KickShowsLegs ? KickLegsPitch : KickJoltPitch) * punch, 0f, 0f);
 			eye += flatForward * (KickJoltForward * punch);
 		}
 
@@ -432,9 +470,11 @@ public class FirstPersonView : MonoBehaviour
 		{
 			camera.nearClipPlane = NearClip;
 			HideBody(owner, camera);
+			ShowKickLegs(owner, KickShowsLegs && IsKickAnim(animState));
 		}
 		else
 		{
+			ShowKickLegs(owner, false);
 			RestoreHidden();
 		}
 		UpdateViewModel(owner, camera, aim, m_Blend >= 0.999f);
@@ -471,7 +511,24 @@ public class FirstPersonView : MonoBehaviour
 		{
 			return true;
 		}
-		return state is AnimStatePlayAnim && Player.Instance != null && Player.Instance.IsKicking;
+		return IsKickAnim(state);
+	}
+
+	// The kick animation is running. The kick's timer can end before the animation does, so once a kick
+	// has started in a PlayAnim state it counts until the state changes (that gap pulled the view out
+	// to third person and back at the end of every kick).
+	private bool IsKickAnim(AnimState state)
+	{
+		if (!(state is AnimStatePlayAnim))
+		{
+			m_KickState = null;
+			return false;
+		}
+		if (Player.Instance != null && Player.Instance.IsKicking)
+		{
+			m_KickState = state;
+		}
+		return state == m_KickState;
 	}
 
 	// The cover the player is in, or heading into
@@ -570,6 +627,84 @@ public class FirstPersonView : MonoBehaviour
 		}
 	}
 
+	// During a first-person kick: the body's skinned meshes go back on their own layer and the upper
+	// body bone is shrunk to almost nothing (re-applied every frame after the animation), so just the
+	// legs show. Put back when the kick ends.
+	private void ShowKickLegs(AgentHuman owner, bool show)
+	{
+		if (show)
+		{
+			if (!m_LegsShown)
+			{
+				m_LegsShown = true;
+				m_LegsHiddenBone = owner.Transform.Find(KickHideBone);
+				if (m_LegsHiddenBone != null)
+				{
+					m_LegsHiddenBoneScale = m_LegsHiddenBone.localScale;
+				}
+				m_BodyBone = owner.Transform.Find(KickBodyBone);
+				if (m_BodyBone != null)
+				{
+					m_BodyBoneScale = m_BodyBone.localScale;
+					m_BodyBoneBase = m_BodyBone.localPosition;
+					m_BodyBoneWritten = new Vector3(float.NaN, 0f, 0f); // nothing written yet
+				}
+				foreach (KeyValuePair<GameObject, int> pair in m_HiddenObjects)
+				{
+					if (pair.Key != null && pair.Key.GetComponent<SkinnedMeshRenderer>() != null)
+					{
+						pair.Key.layer = pair.Value;
+					}
+				}
+			}
+			if (m_LegsHiddenBone != null)
+			{
+				m_LegsHiddenBone.localScale = Vector3.one * 0.001f;
+			}
+			if (m_BodyBone != null)
+			{
+				// If the animation set the position this frame, that's the new base; if not (no curve
+				// for it), keep the old base so the push doesn't build up frame on frame
+				Vector3 current = m_BodyBone.localPosition;
+				if (current != m_BodyBoneWritten)
+				{
+					m_BodyBoneBase = current;
+				}
+				Vector3 back = -owner.Transform.forward;
+				if (m_BodyBone.parent != null)
+				{
+					back = m_BodyBone.parent.InverseTransformDirection(back);
+				}
+				back.Normalize();
+				m_BodyBone.localPosition = m_BodyBoneBase + back * KickBodyBack;
+				m_BodyBoneWritten = m_BodyBone.localPosition;
+				m_BodyBone.localScale = m_BodyBoneScale * KickBodyScale;
+			}
+		}
+		else if (m_LegsShown)
+		{
+			m_LegsShown = false;
+			if (m_LegsHiddenBone != null)
+			{
+				m_LegsHiddenBone.localScale = m_LegsHiddenBoneScale;
+			}
+			m_LegsHiddenBone = null;
+			if (m_BodyBone != null)
+			{
+				m_BodyBone.localScale = m_BodyBoneScale;
+				m_BodyBone.localPosition = m_BodyBoneBase;
+			}
+			m_BodyBone = null;
+			foreach (KeyValuePair<GameObject, int> pair in m_HiddenObjects)
+			{
+				if (pair.Key != null && pair.Key.GetComponent<SkinnedMeshRenderer>() != null)
+				{
+					pair.Key.layer = HiddenLayer;
+				}
+			}
+		}
+	}
+
 	private void RestoreHidden()
 	{
 		if (m_CullingMaskBefore != -1 && m_Camera != null)
@@ -594,6 +729,11 @@ public class FirstPersonView : MonoBehaviour
 
 	private void OnDisable()
 	{
+		AgentHuman owner = (Player.Instance != null) ? Player.Instance.Owner : null;
+		if (owner != null)
+		{
+			ShowKickLegs(owner, false);
+		}
 		RestoreHidden();
 		ShowViewModel(false);
 	}
