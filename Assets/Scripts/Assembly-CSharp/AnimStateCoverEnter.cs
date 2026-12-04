@@ -21,6 +21,18 @@ public class AnimStateCoverEnter : AnimState
 
 	private bool EntryCompleted;
 
+	// Enemies only. The entry glides the body from wherever the enemy is to the cover over a fraction
+	// of a second, which assumes the enemy walked up to the cover first. When it didn't (the navmesh
+	// path to the cover failed or stopped short, which a failed or partial SetDestination still reports
+	// as arrived), the glide flew the enemy straight through the air to the cover. Now a gap bigger than
+	// this is handled instead: while spawning the enemy is placed at the cover at once (a blink rather
+	// than a flight); otherwise the entry is called off and the AI chooses again.
+	public static float MaxEntryDistance = 2.75f; // enemies normally start the entry about 1.5 m out
+
+	public static float MaxEntryHeight = 1f;
+
+	private bool AbortEntry;
+
 	public AnimStateCoverEnter(Animation anims, AgentHuman owner)
 		: base(anims, owner)
 	{
@@ -95,6 +107,13 @@ public class AnimStateCoverEnter : AnimState
 
 	public override void Update()
 	{
+		if (AbortEntry)
+		{
+			AbortEntry = false;
+			Owner.BlackBoard.Cover = null; // takes the clean abort in OnDeactivate
+			Release();
+			return;
+		}
 		if (!PositionOK)
 		{
 			CurrentMoveTime += Time.deltaTime;
@@ -153,6 +172,23 @@ public class AnimStateCoverEnter : AnimState
 		else if (Owner.BlackBoard.Desires.CoverPosition == E_CoverDirection.Middle)
 		{
 			FinalPosition = Action.Cover.Transform.position;
+		}
+		AbortEntry = false;
+		Vector3 gap = FinalPosition - StartPosition;
+		float flatGap = new Vector2(gap.x, gap.z).magnitude;
+		if (!Owner.IsPlayer && (flatGap > MaxEntryDistance || Mathf.Abs(gap.y) > MaxEntryHeight))
+		{
+			if (Owner.WorldState.GetWSProperty(E_PropKey.DoSpawnAction).GetBool())
+			{
+				Debug.LogWarning(string.Format("[CoverEnter] {0} spawned {1:F1} m from its cover {2} (couldn't walk there): placed at the cover", Owner.name, gap.magnitude, Action.Cover.name));
+				StartPosition = FinalPosition;
+				Transform.position = FinalPosition;
+			}
+			else
+			{
+				Debug.LogWarning(string.Format("[CoverEnter] {0} is {1:F1} m from cover {2} (couldn't walk there): entry called off", Owner.name, gap.magnitude, Action.Cover.name));
+				AbortEntry = true;
+			}
 		}
 		MoveTime = Animation[coverAnim].length * 0.3f;
 		EndOfStateTime = Animation[coverAnim].length * 0.7f + Time.timeSinceLevelLoad;

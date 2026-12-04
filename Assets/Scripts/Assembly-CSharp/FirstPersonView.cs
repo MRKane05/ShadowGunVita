@@ -582,12 +582,32 @@ public class FirstPersonView : MonoBehaviour
 		RaycastHit hit;
 		if (RaycastWorld(position + Vector3.up * 0.5f, forward, 1.6f, out hit))
 		{
-			Vector3 above = position + forward * (hit.distance + 0.08f);
-			above.y = position.y + 2.2f;
-			RaycastHit topHit;
-			if (RaycastWorld(above, Vector3.down, 2.2f, out topHit) && topHit.point.y > position.y + 0.5f)
+			float lowest = position.y + 0.5f;
+			float highest = position.y + EyeHeight + 0.3f;
+			if (!(hit.collider is MeshCollider))
 			{
-				m_CoverTopY = topHit.point.y;
+				// A box (or other simple) collider: its top is known exactly, however thin it is
+				float top = hit.collider.bounds.max.y;
+				if (top > lowest && top < highest)
+				{
+					m_CoverTopY = top;
+					return m_CoverTopY;
+				}
+			}
+			// A mesh collider (usually the level's combined geometry): look down onto it just past the
+			// face. Several distances, nearest first, so a thin wall or panel isn't stepped over (a
+			// single look 8 cm past the face missed thin crate panels and fell back to 1.05 m).
+			float[] steps = { 0.02f, 0.08f, 0.2f };
+			for (int i = 0; i < steps.Length; i++)
+			{
+				Vector3 above = position + forward * (hit.distance + steps[i]);
+				above.y = position.y + 2.2f;
+				RaycastHit topHit;
+				if (RaycastWorld(above, Vector3.down, 2.2f, out topHit) && topHit.point.y > lowest && topHit.point.y < highest)
+				{
+					m_CoverTopY = topHit.point.y;
+					break;
+				}
 			}
 		}
 		return m_CoverTopY;
