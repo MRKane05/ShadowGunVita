@@ -682,6 +682,12 @@ public class AgentHuman : Agent, IProjectileHitReceiver
 		if (!IsInvulnerable)
 		{
 			BlackBoard.Health = Mathf.Max(0f, BlackBoard.Health - inDamage);
+			// First-person hit punch, away from the source (the attacker, or against the impulse)
+			if (IsPlayer && inDamage > 0f && GameCamera.Instance != null && GameCamera.Instance.FirstPerson != null)
+			{
+				Vector3 from = (inAttacker != null) ? (inAttacker.Position - base.Transform.position) : -inImpuls;
+				GameCamera.Instance.FirstPerson.PlayDamage(from, inDamage);
+			}
 		}
 		SpriteEffectsManager.Instance.CreateBlood(base.Transform.position + inImpuls * Random.Range(0.3f, 1.5f));
 		if (IsAlive)

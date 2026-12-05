@@ -20,11 +20,13 @@ public class WeaponShotgun : WeaponBase
 			FireTimeMul = 1.2f,
 			FalloffStart = 3f,
 			FalloffEnd = 10f,
-			FalloffMinMul = 0.25f
+			FalloffMinMul = 0.25f,
+			Pitch = 0.85f
 		}, new FireMode("FOCUSED")
 		{
 			DispersionMul = 0.35f,
-			DamageMul = 0.7f
+			DamageMul = 0.7f,
+			Pitch = 1.15f
 		});
 	}
 

@@ -54,6 +54,10 @@ public class GuiOptions
 	// looks. Kept separate from leftHandAiming, which mirrors the touch HUD.
 	public static bool leftHandSticks = false;
 
+	// Vita rear touchpad: tap the left half for the previous weapon, the right half for the next
+	// ("REAR TOUCH WEAPONS" on the controls page, off by default)
+	public static bool rearTouchWeapons = false;
+
 	// Index into PlayerSkins.Skins (0 = the player's own model)
 	public static int playerSkin = 0;
 
@@ -182,6 +186,7 @@ public class GuiOptions
 		subtitles = DefaultSubtitles;
 		invertYAxis = DefaultInvertYAxis;
 		leftHandSticks = DefaultLeftHandSticks;
+		rearTouchWeapons = false;
 		playerSkin = 0;
 		frameRateCap = FrameRate30;
 		ApplyFrameRate();
@@ -225,6 +230,7 @@ public class GuiOptions
 		PlayerPrefs.SetInt("OptionsInvertYAxis", invertYAxis ? 1 : 0);
 		PlayerPrefs.SetInt("OptionsLeftHandAiming", leftHandAiming ? 1 : 0);
 		PlayerPrefs.SetInt("OptionsLeftHandSticks", leftHandSticks ? 1 : 0);
+		PlayerPrefs.SetInt("OptionsRearTouchWeapons", rearTouchWeapons ? 1 : 0);
 		PlayerPrefs.SetInt("OptionsPlayerSkin", playerSkin);
 		PlayerPrefs.SetInt("OptionsFrameRateCap", frameRateCap);
 		PlayerPrefs.SetInt("OptionsCameraMode", cameraMode);
@@ -254,6 +260,7 @@ public class GuiOptions
 		invertYAxis = PlayerPrefs.GetInt("OptionsInvertYAxis", DefaultInvertYAxis ? 1 : 0) != 0;
 		leftHandAiming = PlayerPrefs.GetInt("OptionsLeftHandAiming", DefaultLeftHandAiming ? 1 : 0) != 0;
 		leftHandSticks = PlayerPrefs.GetInt("OptionsLeftHandSticks", DefaultLeftHandSticks ? 1 : 0) != 0;
+		rearTouchWeapons = PlayerPrefs.GetInt("OptionsRearTouchWeapons", 0) != 0;
 		playerSkin = PlayerSkins.ClampIndex(PlayerPrefs.GetInt("OptionsPlayerSkin", 0));
 		frameRateCap = Mathf.Clamp(PlayerPrefs.GetInt("OptionsFrameRateCap", FrameRate30), FrameRate30, FrameRateUncapped);
 		ApplyFrameRate();

@@ -42,6 +42,8 @@ public class FirstPersonView : MonoBehaviour
 
 		public float Scale = 1f;
 
+		public float FireShake = 1f; // camera shake per shot, times FireShakePitch / FireShakeYaw
+
 		// Optional hand-set Pivot (the child that lines the model up): when on, these replace the
 		// automatic barrel alignment. Copy them from the Pivot's Transform in the Inspector.
 		public bool OverridePivot;
@@ -177,6 +179,43 @@ public class FirstPersonView : MonoBehaviour
 
 	public float RollDip = 0.75f; // first person mode: how far the eye drops during a roll
 
+	// Camera shake when firing (first person): a small kick up and to a random side per shot, settling
+	// back at FireShakeRecover per second. Scaled per weapon by its FireShake in the Weapons list.
+	public float FireShakePitch = 0.5f;
+
+	public float FireShakeYaw = 0.25f;
+
+	public float FireShakeRecover = 10f;
+
+	// Continuous-beam weapons (the plasma rifle's LIGHTNING mode): a steady rumble while the beam is on
+	// instead of a kick per tick, stronger for the first moment
+	public float BeamShake = 0.3f; // degrees
+
+	public float BeamShakeStart = 1.2f; // extra at the start (1.2 = 2.2x), fading over BeamShakeStartTime
+
+	public float BeamShakeStartTime = 0.3f;
+
+	public float BeamShakeFrequency = 18f;
+
+	// Taking damage (first person): the view is punched away from where the hit came from - hit from
+	// the right, it snaps left and tilts; from the front, it snaps up; from behind, it lurches forward.
+	public float DamageShakeYaw = 5f;
+
+	public float DamageShakePitch = 5f;
+
+	public float DamageShakeRoll = 6f;
+
+	public float DamageShakeShove = 0.05f; // metres the eye is pushed away
+
+	public float DamageShakeTime = 0.35f;
+
+	public float DamageShakeReference = 25f; // hits this strong give the full shake (weaker ones less, down to half)
+
+	// Switching from FPS Hybrid to FPS Pure: the view widens and settles back, to show the change
+	public float ModeFovPulse = 10f;
+
+	public float ModeFovPulseTime = 0.5f;
+
 	public float KickBack = 0.045f;
 
 	public float KickPitch = 4f;
@@ -195,11 +234,11 @@ public class FirstPersonView : MonoBehaviour
 	public List<WeaponSetup> Weapons = new List<WeaponSetup>
 	{
 		new WeaponSetup(E_WeaponType.SMG, ReloadStyle.TiltJolt),
-		new WeaponSetup(E_WeaponType.Shotgun, ReloadStyle.ShellKicks),
-		new WeaponSetup(E_WeaponType.GrenadeLauncher, ReloadStyle.MuzzleUp),
-		new WeaponSetup(E_WeaponType.RocketLauncher, ReloadStyle.MuzzleUp) { Offset = new Vector3(0.251f, -0.25f, -0.04f), OverridePivot = true, PivotPosition = new Vector3(0.1f, -0.15f, -0.1f), PivotEuler = new Vector3(-0.294f, 9.961f, -0.052f) },
+		new WeaponSetup(E_WeaponType.Shotgun, ReloadStyle.ShellKicks) { FireShake = 2.2f },
+		new WeaponSetup(E_WeaponType.GrenadeLauncher, ReloadStyle.MuzzleUp) { FireShake = 2.5f },
+		new WeaponSetup(E_WeaponType.RocketLauncher, ReloadStyle.MuzzleUp) { FireShake = 3f, Offset = new Vector3(0.251f, -0.25f, -0.04f), OverridePivot = true, PivotPosition = new Vector3(0.1f, -0.15f, -0.1f), PivotEuler = new Vector3(-0.294f, 9.961f, -0.052f) },
 		new WeaponSetup(E_WeaponType.PlasmaRifle, ReloadStyle.DipTwist),
-		new WeaponSetup(E_WeaponType.Gatling, ReloadStyle.TiltJolt) { Offset = new Vector3(0.241f, -0.31f, -0.04f), Scale = 0.85f, OverridePivot = true, PivotPosition = new Vector3(0.01f, 0.05f, 0f), PivotEuler = new Vector3(-6.18f, 5.02f, 11.42f) }
+		new WeaponSetup(E_WeaponType.Gatling, ReloadStyle.TiltJolt) { FireShake = 0.6f, Offset = new Vector3(0.241f, -0.31f, -0.04f), Scale = 0.85f, OverridePivot = true, PivotPosition = new Vector3(0.01f, 0.05f, 0f), PivotEuler = new Vector3(-6.18f, 5.02f, 11.42f) }
 	};
 
 	private float m_Blend;
@@ -252,6 +291,37 @@ public class FirstPersonView : MonoBehaviour
 	private float m_StepAmount; // fades the step bob in and out
 
 	private float m_KickJoltStart = -10f;
+
+	private float m_FireShake;
+
+	private float m_FireShakeSide = 1f;
+
+	private bool m_BeamFiring;
+
+	private float m_BeamStart;
+
+	private float m_DamageStart = -10f;
+
+	private Vector3 m_DamageFrom; // world direction from the player towards the hit's source (flat)
+
+	private float m_DamageStrength;
+
+	private float m_ModePulseStart = -10f;
+
+	private int m_LastCameraMode = -1;
+
+	// Called when the player takes damage. 'from' is the world direction towards the source.
+	public void PlayDamage(Vector3 from, float damage)
+	{
+		from.y = 0f;
+		if (from.sqrMagnitude < 0.0001f || !IsFirstPerson)
+		{
+			return;
+		}
+		m_DamageFrom = from.normalized;
+		m_DamageStrength = Mathf.Clamp(damage / Mathf.Max(1f, DamageShakeReference), 0.5f, 1.5f);
+		m_DamageStart = Time.time;
+	}
 
 	// low cover and rolls
 	private bool m_InCover;
@@ -347,6 +417,11 @@ public class FirstPersonView : MonoBehaviour
 				GuiHUD.Instance.ShowViewModeMessage(names[Mathf.Clamp(GuiOptions.cameraMode, 0, 2)]);
 			}
 		}
+		if (m_LastCameraMode == GuiOptions.CameraHybrid && GuiOptions.cameraMode == GuiOptions.CameraFirstPerson)
+		{
+			m_ModePulseStart = Time.time; // FPS Hybrid -> FPS Pure
+		}
+		m_LastCameraMode = GuiOptions.cameraMode;
 		AgentHuman owner = (Player.Instance != null) ? Player.Instance.Owner : null;
 		bool want = GuiOptions.firstPerson && owner != null && Allowed(owner);
 		float before = m_Blend;
@@ -358,6 +433,11 @@ public class FirstPersonView : MonoBehaviour
 		if (owner != null && s > 0f && GameCamera.Instance != null)
 		{
 			fovTarget = Mathf.Lerp(GameCamera.Instance.DefaultFov, Fov, s);
+			float pulseT = (Time.time - m_ModePulseStart) / Mathf.Max(0.05f, ModeFovPulseTime);
+			if (pulseT >= 0f && pulseT < 1f)
+			{
+				fovTarget += ModeFovPulse * Mathf.Sin(Mathf.Sqrt(pulseT) * Mathf.PI) * s; // quick out, slower back
+			}
 		}
 		if (Mathf.Abs(fovTarget - m_AppliedFov) > 0.05f && GameCamera.Instance != null)
 		{
@@ -469,6 +549,33 @@ public class FirstPersonView : MonoBehaviour
 		eye += right * (sway * StepBobSide * side);
 		look = look * Quaternion.Euler(0f, 0f, sway * StepRoll * side);
 		m_BobSide = side;
+
+		// Firing shake
+		m_FireShake = Mathf.MoveTowards(m_FireShake, 0f, FireShakeRecover * Time.deltaTime);
+		if (m_FireShake > 0f)
+		{
+			float shake = m_FireShake * m_FireShake * ((m_ViewSetup != null) ? m_ViewSetup.FireShake : 1f);
+			look = look * Quaternion.Euler(-FireShakePitch * shake, FireShakeYaw * m_FireShakeSide * shake, 0f);
+		}
+
+		// Beam rumble
+		if (m_BeamFiring)
+		{
+			float beamT = Time.time - m_BeamStart;
+			float amp = BeamShake * (1f + BeamShakeStart * Mathf.Exp(-beamT / Mathf.Max(0.01f, BeamShakeStartTime)));
+			float n = Time.time * BeamShakeFrequency;
+			look = look * Quaternion.Euler((Mathf.PerlinNoise(n, 0.3f) * 2f - 1f) * amp, (Mathf.PerlinNoise(0.7f, n) * 2f - 1f) * amp, 0f);
+		}
+
+		// Damage punch, away from the source
+		float hitT = (Time.time - m_DamageStart) / Mathf.Max(0.05f, DamageShakeTime);
+		if (hitT >= 0f && hitT < 1f)
+		{
+			float punch = Mathf.Sin(Mathf.Sqrt(hitT) * Mathf.PI) * m_DamageStrength; // snaps away, eases back
+			Vector3 local = Quaternion.Inverse(Quaternion.Euler(0f, aim.y, 0f)) * m_DamageFrom; // x right, z ahead
+			look = look * Quaternion.Euler(-local.z * DamageShakePitch * punch, -local.x * DamageShakeYaw * punch, local.x * DamageShakeRoll * punch);
+			eye -= m_DamageFrom * (DamageShakeShove * punch);
+		}
 
 		// Kick jolt: a quick dip and lunge forward, then back
 		float jolt = Time.time - m_KickJoltStart;
@@ -656,7 +763,8 @@ public class FirstPersonView : MonoBehaviour
 		{
 			GameObject go = r.gameObject;
 			// Never move anything with a collider to another layer: it would change its physics
-			if (go.layer == HiddenLayer || m_HiddenObjects.ContainsKey(go) || go.GetComponent<Collider>() != null)
+			// (Line renderers are effects drawn in the world, like the lightning beam: keep them visible)
+			if (r is LineRenderer || go.layer == HiddenLayer || m_HiddenObjects.ContainsKey(go) || go.GetComponent<Collider>() != null)
 			{
 				continue;
 			}
@@ -874,6 +982,7 @@ public class FirstPersonView : MonoBehaviour
 		ShowViewModel(visible);
 		if (!visible)
 		{
+			m_BeamFiring = false;
 			m_LastYaw = aim.y;
 			m_LastPitch = aim.x;
 			return;
@@ -894,9 +1003,22 @@ public class FirstPersonView : MonoBehaviour
 		// Firing kick: a round left the clip, or the muzzle flash came on
 		int ammo = weapon.ClipAmmo;
 		bool flash = weapon.Muzzle != null && weapon.Muzzle.activeSelf;
-		if (ammo < m_LastAmmo || (flash && m_ViewMuzzle != null && !m_ViewMuzzle.activeSelf))
+		WeaponPlasma plasma = weapon as WeaponPlasma;
+		bool beam = plasma != null && plasma.IsBeamFiring;
+		if (beam && !m_BeamFiring)
+		{
+			m_BeamStart = Time.time;
+		}
+		m_BeamFiring = beam;
+		if (beam)
+		{
+			m_Kick = Mathf.Max(m_Kick, 0.3f); // held back a little while the beam runs, no per-tick kicks
+		}
+		else if (ammo < m_LastAmmo || (flash && m_ViewMuzzle != null && !m_ViewMuzzle.activeSelf))
 		{
 			m_Kick = 1f;
+			m_FireShake = 1f;
+			m_FireShakeSide = (Random.value < 0.5f) ? -1f : 1f;
 		}
 		m_LastAmmo = ammo;
 		m_Kick = Mathf.MoveTowards(m_Kick, 0f, KickRecover * dt);

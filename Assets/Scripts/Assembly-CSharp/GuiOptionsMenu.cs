@@ -80,6 +80,10 @@ public class GuiOptionsMenu : MonoBehaviour
 
 	private GUIBase_Switch m_SwitchLefthanded;
 
+	private GUIBase_Switch m_SwitchRearTouch; // "RearTouch_Switch", below left-handed
+
+	private static string s_SwitchRearTouchName = "RearTouch_Switch";
+
 	private GUIBase_Slider m_SliderMusic;
 
 	private GUIBase_Slider m_SliderSensitivity;
@@ -201,6 +205,11 @@ public class GuiOptionsMenu : MonoBehaviour
 		m_SwitchSubtitles = GuiBaseUtils.RegisterSwitchDelegate(m_LayoutOptSounds, s_SwitchSubtitlesName, OnSubtitlesChange);
 		m_SwitchYAxis = GuiBaseUtils.RegisterSwitchDelegate(m_LayoutOptControls, s_SwitchInvertYName, OnInvertYChange);
 		m_SwitchLefthanded = GuiBaseUtils.RegisterSwitchDelegate(m_LayoutOptControls, s_SwitchLefthandedName, OnLefthandedChange);
+		if (m_LayoutOptControls.GetWidget(s_SwitchRearTouchName, false) != null)
+		{
+			m_SwitchRearTouch = GuiBaseUtils.RegisterSwitchDelegate(m_LayoutOptControls, s_SwitchRearTouchName, OnRearTouchChange);
+			m_SwitchRearTouch.SetValue(GuiOptions.rearTouchWeapons);
+		}
 		m_ControlSchemeLabel = GuiBaseUtils.PrepareLabel(m_LayoutOptControls, "Control_Label");
 		m_LeftHandLabel = GuiBaseUtils.PrepareLabel(m_LayoutOptControls, "Lefthanded_Label");
 		m_ControlSchemeEnum = GuiBaseUtils.PrepareEnum(m_LayoutOptControls, s_ControlsSchemeName, OnControlSchemeChanged);
@@ -255,6 +264,11 @@ public class GuiOptionsMenu : MonoBehaviour
 		// The left-handed switch is shown for both touch (mirrors the HUD) and gamepad (swaps the sticks)
 		MenuItems[0].Add(m_SwitchLefthanded.m_Buttons[0]);
 		MenuItems[0].Add(m_SwitchLefthanded.m_Buttons[1]);
+		if (m_SwitchRearTouch != null)
+		{
+			MenuItems[0].Add(m_SwitchRearTouch.m_Buttons[0]);
+			MenuItems[0].Add(m_SwitchRearTouch.m_Buttons[1]);
+		}
 		if (showTouchOptions && (bool)m_CustomiseButton)
 		{
 			MenuItems[0].Add(m_CustomiseButton);
@@ -313,6 +327,10 @@ public class GuiOptionsMenu : MonoBehaviour
 		}
 		m_SwitchYAxis.SetValue(GuiOptions.invertYAxis);
 		m_SwitchLefthanded.SetValue(showTouchOptions ? GuiOptions.leftHandAiming : GuiOptions.leftHandSticks);
+		if (m_SwitchRearTouch != null)
+		{
+			m_SwitchRearTouch.SetValue(GuiOptions.rearTouchWeapons);
+		}
 		m_ControlSchemeEnum.SetValue((int)GuiOptions.m_ControlScheme);
 		m_LanguageEnum.SetValue((int)GuiOptions.m_Language);
 		m_XperiaViewEnum.SetValue((int)GuiOptions.m_XperiaPad);
@@ -444,6 +462,23 @@ public class GuiOptionsMenu : MonoBehaviour
 	private void OnInvertYChange(bool switchValue)
 	{
 		GuiOptions.invertYAxis = switchValue;
+		if (switchValue)
+		{
+			MenuSelection++;
+		}
+		else
+		{
+			MenuSelection--;
+		}
+		m_SkipInputFrames = 1;
+		needUpdateSelection = true;
+	}
+
+	private void OnRearTouchChange(bool switchValue)
+	{
+		GuiOptions.rearTouchWeapons = switchValue;
+		GuiOptions.Save();
+		// Keep the controller cursor on the pressed side, as the other switches do
 		if (switchValue)
 		{
 			MenuSelection++;

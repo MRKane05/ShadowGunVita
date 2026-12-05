@@ -71,6 +71,15 @@ public class WeaponPlasma : WeaponBase
 
 	private static int s_BeamMask;
 
+	// The LIGHTNING beam is firing (it stays true for a moment between ticks)
+	public bool IsBeamFiring
+	{
+		get
+		{
+			return Owner != null && Time.time < m_BeamVisibleUntil;
+		}
+	}
+
 	private static readonly RaycastHit[] s_BeamHits = new RaycastHit[16];
 
 

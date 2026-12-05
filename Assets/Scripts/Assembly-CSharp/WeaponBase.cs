@@ -108,6 +108,8 @@ public abstract class WeaponBase : MonoBehaviour
 
 		public float BeamRange = 22f;
 
+		public float Pitch = 1f; // fire sound pitch in this mode (the weapon's own audio source)
+
 		public FireMode(string name)
 		{
 			Name = name;
@@ -563,6 +565,7 @@ public abstract class WeaponBase : MonoBehaviour
 			return;
 		}
 		AudioClip audioClip = array[Random.Range(0, array.Length)];
+		Audio.pitch = (CurrentFireMode != null) ? CurrentFireMode.Pitch : 1f;
 		if (Audio.isPlaying)
 		{
 			if (Audio.clip == audioClip)

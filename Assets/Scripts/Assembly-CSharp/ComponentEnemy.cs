@@ -102,11 +102,11 @@ public class ComponentEnemy : MonoBehaviour
 		if (Owner.BlackBoard.SpawnPointEnemy.InitState != SpawnPointEnemy.E_InitState.None)
 		{
 			Owner.WorldState.SetWSProperty(E_PropKey.DoSpawnAction, true);
-			Owner.NavMeshAgent.walkableMask = -1;
+			Owner.NavMeshAgent.walkableMask = GroundMask(true);
 		}
 		else
 		{
-			Owner.NavMeshAgent.walkableMask &= ~(1 << LayerMask.NameToLayer("WalkOnlyWhenSpawn"));
+			Owner.NavMeshAgent.walkableMask = GroundMask(false);
 		}
 		if (Owner.BlackBoard.SpawnPointEnemy.InitState == SpawnPointEnemy.E_InitState.Patrol)
 		{
@@ -124,7 +124,30 @@ public class ComponentEnemy : MonoBehaviour
 
 	protected void Deactivate()
 	{
-		Owner.NavMeshAgent.walkableMask = 286331153;
+		Owner.NavMeshAgent.walkableMask = GroundMask(false);
+	}
+
+	// Navmesh areas a ground enemy may walk on. The original masks let them onto the drones' "Flyer"
+	// area: the prefabs allow every area, the spawn action set "everything" (-1) and nothing took the
+	// Flyer area away again, and the no-spawn-action branch cleared the wrong bit (a physics layer
+	// number, not the navmesh area). In the original navmesh the drones' area was probably out of
+	// reach anyway; in the rebuilt one it joins the walkable floor, so walkers wandered onto it.
+	// Now: every area except Flyer, plus WalkOnlyWhenSpawn only while doing their spawn action
+	// (GOAPGoalSpawnAction takes that one away when the spawn action ends).
+	public static int GroundMask(bool spawning)
+	{
+		int mask = ~0;
+		int flyer = UnityEngine.AI.NavMesh.GetAreaFromName("Flyer");
+		if (flyer >= 0)
+		{
+			mask &= ~(1 << flyer);
+		}
+		int spawnOnly = UnityEngine.AI.NavMesh.GetAreaFromName("WalkOnlyWhenSpawn");
+		if (spawnOnly >= 0 && !spawning)
+		{
+			mask &= ~(1 << spawnOnly);
+		}
+		return mask;
 	}
 
 	protected void Update()
@@ -322,6 +345,23 @@ public class ComponentEnemy : MonoBehaviour
 		}
 		quaternion.eulerAngles = eulerAngles2;
 		Owner.BlackBoard.Desires.FireDirection = quaternion * Vector3.forward;
+	}
+
+	// Kicked by the player: a voice line from the enemy itself (its "friend injury/death" lines, or its
+	// "see enemy" lines if it has none). The injury sounds are bullet-impact noises, not voices. Holds
+	// off the enemy's other chatter for a moment so lines don't pile up.
+	public void PlayKickedVoice()
+	{
+		AudioClip clip = FriendInjuryDeath;
+		if (clip == null)
+		{
+			clip = SeeEnemy;
+		}
+		if (clip != null)
+		{
+			Owner.SoundPlay(clip);
+			DontSpeakTimer = Mathf.Max(DontSpeakTimer, Time.timeSinceLevelLoad + 3f);
+		}
 	}
 
 	private void UpdateSpeech()

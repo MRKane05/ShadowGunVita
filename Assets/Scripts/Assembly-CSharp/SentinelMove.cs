@@ -269,6 +269,29 @@ public class SentinelMove : MonoBehaviour
 
 	private NavMeshAgent m_NavMeshAgent;
 
+	private bool m_OffNavMeshWarned;
+
+	// SetDestination on an agent that isn't on a navmesh logs an error every call (every frame while
+	// attacking). A drone spawned off its navmesh still flies sensibly, so skip the call instead and
+	// say so once per spawn.
+	private void TrySetDestination(Vector3 position)
+	{
+		if (m_NavMeshAgent == null || !m_NavMeshAgent.enabled)
+		{
+			return;
+		}
+		if (!m_NavMeshAgent.isOnNavMesh)
+		{
+			if (!m_OffNavMeshWarned)
+			{
+				m_OffNavMeshWarned = true;
+				Debug.LogWarning("[Flyer] " + base.name + " is not on a navmesh at " + m_NavMeshAgent.transform.position + "; skipping its pathing (further warnings suppressed)");
+			}
+			return;
+		}
+		m_NavMeshAgent.SetDestination(position);
+	}
+
 	private AgentHuman m_Target;
 
 	private Vector3 m_LastVelocity = Vector3.zero;
@@ -322,6 +345,7 @@ public class SentinelMove : MonoBehaviour
 
 	private void Activate(SpawnPoint spawn)
 	{
+		m_OffNavMeshWarned = false;
 		SpawnPointEnemy spawnPointEnemy = spawn as SpawnPointEnemy;
 		if (spawnPointEnemy != null && (spawnPointEnemy.InitState == SpawnPointEnemy.E_InitState.Patrol || spawnPointEnemy.InitState == SpawnPointEnemy.E_InitState.Goto))
 		{
@@ -404,7 +428,7 @@ public class SentinelMove : MonoBehaviour
 			if (!m_PatrolSettings.isMoving)
 			{
 				Vector3 getNextPos = m_PatrolSettings.getNextPos;
-				m_NavMeshAgent.SetDestination(getNextPos);
+				TrySetDestination(getNextPos);
 				m_PatrolSettings.isMoving = true;
 			}
 			else if (m_PatrolSettings.IsOnTargetPos(m_Mover.transform.position))
@@ -471,11 +495,11 @@ public class SentinelMove : MonoBehaviour
 		lookRotation.y = 0f;
 		if (lookRotation.magnitude > m_AttackSettings.dbg_getStopMoveDistance)
 		{
-			m_NavMeshAgent.SetDestination(m_Target.transform.position);
+			TrySetDestination(m_Target.transform.position);
 		}
 		else
 		{
-			m_NavMeshAgent.SetDestination(m_Mover.transform.position);
+			TrySetDestination(m_Mover.transform.position);
 		}
 		lookRotation.Normalize();
 		Vector3 velocity = m_NavMeshAgent.velocity;
@@ -535,7 +559,7 @@ public class SentinelMove : MonoBehaviour
 		if (!Attack_IsTargetPosValid())
 		{
 			Attack_GenerateNewTargetPos();
-			m_NavMeshAgent.SetDestination(m_AttackSettings.m_MoveTargetPos);
+			TrySetDestination(m_AttackSettings.m_MoveTargetPos);
 		}
 		if (m_AttackSettings.m_IsMoving)
 		{

@@ -14,10 +14,12 @@ public class WeaponGrenadeLauncher : WeaponBase
 			ProjectileMode = 0
 		}, new FireMode("IMPACT")
 		{
-			ProjectileMode = 1
+			ProjectileMode = 1,
+			Pitch = 0.85f
 		}, new FireMode("STICKY")
 		{
-			ProjectileMode = 2
+			ProjectileMode = 2,
+			Pitch = 1.15f
 		});
 	}
 }

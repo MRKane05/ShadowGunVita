@@ -163,6 +163,15 @@ public class Spider : Agent, IProjectileHitReceiver
 		base.Transform.rotation = spawn.Transform.rotation;
 		m_HitPoints = m_DefaultHitPoints;
 		m_Animations.playAutomatically = false;
+		// Keep spiders off the drones' Flyer navmesh area (see ComponentEnemy.GroundMask)
+		if (m_NavMeshAgent != null)
+		{
+			int flyer = NavMesh.GetAreaFromName("Flyer");
+			if (flyer >= 0)
+			{
+				m_NavMeshAgent.areaMask &= ~(1 << flyer);
+			}
+		}
 		SpawnPointEnemy spawnPointEnemy = spawn as SpawnPointEnemy;
 		if (spawnPointEnemy != null && spawnPointEnemy.InitState == SpawnPointEnemy.E_InitState.PlayAnim)
 		{

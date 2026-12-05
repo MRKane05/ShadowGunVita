@@ -374,15 +374,66 @@ public class PlayerControlsGamepad
 		{
 			Player.Instance.ActionKick();
 		}
-		if (ButtonDown(E_Input.PrevWeapon) || Input.GetKeyDown(KeyCode.Plus) || Input.GetKeyDown("q"))
+		int rearTap = GuiOptions.rearTouchWeapons ? RearTouchTap() : 0;
+		if (ButtonDown(E_Input.PrevWeapon) || Input.GetKeyDown(KeyCode.Plus) || Input.GetKeyDown("q") || rearTap < 0)
 		{
 			ChangeWeaponPrev(States);
 		}
-		else if (ButtonDown(E_Input.NextWeapon) || Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown("e"))
+		else if (ButtonDown(E_Input.NextWeapon) || Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown("e") || rearTap > 0)
 		{
 			ChangeWeaponNext(States);
 		}
 	}
+
+	// Vita rear touchpad taps: -1 for a tap on the left half, +1 on the right half, else 0. Only a
+	// quick touch that hardly moves counts, so fingers resting on the back while holding the Vita
+	// (or sliding across it) don't change weapons.
+	private const float RearTapMaxTime = 0.3f;
+
+	private const float RearTapMaxMove = 0.08f; // fraction of the pad's width
+
+	private static readonly System.Collections.Generic.Dictionary<int, Vector3> s_RearTouchStart = new System.Collections.Generic.Dictionary<int, Vector3>(); // x, y, start time
+
+#if UNITY_PSP2
+	private static int RearTouchTap()
+	{
+		int result = 0;
+		float width = Mathf.Max(1f, UnityEngine.PSVita.PSVitaInput.secondaryTouchWidth);
+		int count = UnityEngine.PSVita.PSVitaInput.touchCountSecondary;
+		for (int i = 0; i < count; i++)
+		{
+			Touch touch = UnityEngine.PSVita.PSVitaInput.GetSecondaryTouch(i);
+			if (touch.phase == TouchPhase.Began)
+			{
+				s_RearTouchStart[touch.fingerId] = new Vector3(touch.position.x, touch.position.y, Time.unscaledTime);
+			}
+			else if (touch.phase == TouchPhase.Ended)
+			{
+				Vector3 start;
+				if (s_RearTouchStart.TryGetValue(touch.fingerId, out start))
+				{
+					s_RearTouchStart.Remove(touch.fingerId);
+					bool quick = Time.unscaledTime - start.z <= RearTapMaxTime;
+					bool still = (touch.position - new Vector2(start.x, start.y)).magnitude <= RearTapMaxMove * width;
+					if (quick && still)
+					{
+						result = (start.x < width * 0.5f) ? -1 : 1;
+					}
+				}
+			}
+			else if (touch.phase == TouchPhase.Canceled)
+			{
+				s_RearTouchStart.Remove(touch.fingerId);
+			}
+		}
+		return result;
+	}
+#else
+	private static int RearTouchTap()
+	{
+		return 0; // the rear touchpad is Vita only
+	}
+#endif
 
 	public void Update()
 	{

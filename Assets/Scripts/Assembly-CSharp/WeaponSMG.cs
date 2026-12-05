@@ -14,7 +14,8 @@ public class WeaponSMG : WeaponBase
 			DamageMul = 6f,
 			DispersionMul = 0.05f,
 			AmmoPerShot = 3,
-			ZoomFov = 28f
+			ZoomFov = 28f,
+			Pitch = 0.8f // heavier
 		});
 	}
 }

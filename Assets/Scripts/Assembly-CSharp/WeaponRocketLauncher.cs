@@ -10,6 +10,6 @@ public class WeaponRocketLauncher : WeaponBase
 		// CLUSTER: the rocket splits into impact bomblets when it hits. Damage is shared between
 		// the main blast and the bomblets so the total never exceeds a standard rocket
 		// (see ProjectileRocket cluster settings).
-		SetFireModes(new FireMode("ROCKET"), new FireMode("CLUSTER") { ProjectileMode = ProjectileRocket.ModeCluster });
+		SetFireModes(new FireMode("ROCKET"), new FireMode("CLUSTER") { ProjectileMode = ProjectileRocket.ModeCluster, Pitch = 0.85f });
 	}
 }

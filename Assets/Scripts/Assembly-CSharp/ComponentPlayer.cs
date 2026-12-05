@@ -486,6 +486,17 @@ public class ComponentPlayer : MonoBehaviour
 
 	public float KickRange = 2f; // metres in front of the player
 
+	// Kick impact sounds, played at the moment of the hit (KickHitTime): KickHitSound when an enemy is
+	// struck, KickWallSound when nothing is but something solid is within KickWallRange in front (a
+	// wall, a crate). Either one is used for both if only one is assigned. Set them on the player.
+	public AudioClip KickHitSound;
+
+	public AudioClip KickWallSound;
+
+	public float KickWallRange = 1.2f;
+
+
+
 	public float KickHalfAngle = 55f; // degrees either side of where the player faces
 
 	public float KickHitTime = 0.3f; // seconds into the animation when the kick lands
@@ -609,16 +620,21 @@ public class ComponentPlayer : MonoBehaviour
 			damage = (smg != null) ? smg.Damage : 20f;
 		}
 		damage *= PlayerSkins.ActiveStats.DamageDealt;
-		Vector3 forward = Owner.Forward;
+		// Where the player is looking, not where the body faces: in first person the body can lag the
+		// view, so the kick could miss an enemy right in the middle of the screen
+		Vector3 forward = Owner.BlackBoard.Desires.Rotation * Vector3.forward;
 		forward.y = 0f;
+		if (forward.sqrMagnitude < 0.0001f)
+		{
+			forward = Owner.Forward;
+			forward.y = 0f;
+		}
 		forward.Normalize();
 		List<Agent> enemies = Mission.Instance.CurrentGameZone.Enemies;
-		if (enemies == null)
-		{
-			return;
-		}
+		bool hitEnemy = false;
+		bool voiced = false;
 		// Copy: damage can kill enemies and change the list
-		Agent[] targets = enemies.ToArray();
+		Agent[] targets = (enemies != null) ? enemies.ToArray() : new Agent[0];
 		foreach (Agent agent in targets)
 		{
 			AgentHuman enemy = agent as AgentHuman;
@@ -634,11 +650,70 @@ public class ComponentPlayer : MonoBehaviour
 			}
 			Vector3 direction = (toEnemy.sqrMagnitude > 0.0001f) ? toEnemy.normalized : forward;
 			enemy.OnReceiveRangeDamage(Owner, damage, direction * 2f, E_WeaponType.None);
+			hitEnemy = true;
 			if (enemy.IsAlive)
 			{
+				// A voice line from the kicked enemy, on the enemy (ComponentEnemy.PlayKickedVoice). An
+				// enemy killed by the kick plays its death sound as usual.
+				ComponentEnemy voice = enemy.GetComponent<ComponentEnemy>();
+				if (voice != null)
+				{
+					voice.PlayKickedVoice();
+					voiced = true;
+				}
 				StaggerEnemy(enemy, direction);
 			}
 		}
+		bool hitWall = !hitEnemy && KickHitsWall(forward);
+		if (hitEnemy)
+		{
+			Owner.SoundPlay((KickHitSound != null) ? KickHitSound : KickWallSound);
+		}
+		else if (hitWall)
+		{
+			Owner.SoundPlay((KickWallSound != null) ? KickWallSound : KickHitSound);
+		}
+		if (Application.isEditor)
+		{
+			// Kick diagnostics: what the kick could see and what it played
+			string report = "[Kick] enemies in zone " + targets.Length + "; ";
+			foreach (Agent agent in targets)
+			{
+				AgentHuman e = agent as AgentHuman;
+				if (e == null)
+				{
+					continue;
+				}
+				Vector3 to = e.Position - Owner.Position;
+				to.y = 0f;
+				report += string.Format("{0}: {1:F1} m, {2:F0} deg{3}; ", e.name, to.magnitude, Vector3.Angle(forward, to), e.IsAlive ? "" : " (dead)");
+			}
+			report += hitEnemy ? ("hit -> " + (KickHitSound != null ? KickHitSound.name : "no clip")) : (hitWall ? ("wall -> " + (KickWallSound != null ? KickWallSound.name : "no clip")) : "nothing hit");
+			if (hitEnemy)
+			{
+				report += voiced ? ", enemy voice played" : ", no enemy voice (killed, or not a voiced enemy)";
+			}
+			report += (Owner.Audio == null) ? " (player has no AudioSource!)" : "";
+			Debug.Log(report);
+		}
+	}
+
+	// Something solid (not a character, not a trigger) just in front of the player at kicking height
+	private bool KickHitsWall(Vector3 forward)
+	{
+		Vector3[] heights = { Vector3.up * 0.5f, Vector3.up * 1f };
+		foreach (Vector3 height in heights)
+		{
+			foreach (RaycastHit hit in Physics.RaycastAll(Owner.Position + height, forward, KickWallRange, ~0, QueryTriggerInteraction.Ignore))
+			{
+				if (hit.collider.transform.IsChildOf(Owner.Transform) || hit.collider.GetComponentInParent<Agent>() != null)
+				{
+					continue;
+				}
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// How each enemy type reacts: chance of being staggered and how far it's pushed
@@ -1060,13 +1135,16 @@ public class ComponentPlayer : MonoBehaviour
 			{
 				eulerAngles4.x -= 360f;
 			}
+			// Up to 60 degrees up and 50 down, or in first person 60 down too (positive x is down)
+			FirstPersonView firstPerson = (GameCamera.Instance != null) ? GameCamera.Instance.FirstPerson : null;
+			float maxDown = (firstPerson != null && firstPerson.IsFirstPerson) ? 60f : 50f;
 			if (eulerAngles4.x < -60f)
 			{
 				eulerAngles4.x = -60f;
 			}
-			else if (eulerAngles4.x > 50f)
+			else if (eulerAngles4.x > maxDown)
 			{
-				eulerAngles4.x = 50f;
+				eulerAngles4.x = maxDown;
 			}
 			Owner.BlackBoard.Desires.Rotation.eulerAngles = eulerAngles4;
 		}
