@@ -417,7 +417,9 @@ public class PlayerControlsGamepad
 					bool still = (touch.position - new Vector2(start.x, start.y)).magnitude <= RearTapMaxMove * width;
 					if (quick && still)
 					{
-						result = (start.x < width * 0.5f) ? -1 : 1;
+						// Swapped after testing: the pad's x runs the other way to how it feels from the
+						// front, so a low x is the player's right-hand side
+						result = (start.x < width * 0.5f) ? 1 : -1;
 					}
 				}
 			}

@@ -89577,7 +89577,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Version 0.074
+  m_Text: Version 0.079
 --- !u!222 &318932337
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -89753,7 +89753,7 @@ Prefab:
       objectReference: {fileID: 0}
     - target: {fileID: 22400762, guid: 67117722a812a2e46ab8cb8eafbf5f5e, type: 2}
       propertyPath: m_AnchoredPosition.y
-      value: 0.000038146973
+      value: -0.0000076293945
       objectReference: {fileID: 0}
     - target: {fileID: 22426080, guid: 67117722a812a2e46ab8cb8eafbf5f5e, type: 2}
       propertyPath: m_AnchorMin.y
@@ -98028,20 +98028,6 @@ MonoBehaviour:
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Width: 252.99994
   m_Height: 73.00098
-
---- !u!4 &1659281375
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInternal: {fileID: 0}
-  m_GameObject: {fileID: 1659281374}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -164.41335, y: 123.89933, z: -10}
-  m_LocalScale: {x: 0.5416666, y: 0.5416666, z: 0.5}
-  m_Children: []
-  m_Father: {fileID: 1785}
-  m_RootOrder: 5
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1659281374
 GameObject:
   m_ObjectHideFlags: 0
@@ -98070,7 +98056,7 @@ Transform:
   m_LocalScale: {x: 0.5416666, y: 0.5416666, z: 0.5}
   m_Children: []
   m_Father: {fileID: 1785}
-  m_RootOrder: 5
+  m_RootOrder: 9
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1659281376
 MonoBehaviour:
@@ -98084,8 +98070,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_TextID: 0
-  m_Text: 'REAR TOUCH WEAPONS'
-  m_TextDyn: 'REAR TOUCH WEAPONS'
+  m_Text: REAR TOUCH WEAPONS
+  m_TextDyn: REAR TOUCH WEAPONS
   m_Font: {fileID: 3998}
   m_AnchorPoint: 4
   m_Alignment: 0
@@ -98113,21 +98099,6 @@ MonoBehaviour:
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Width: 450.00006
   m_Height: 73.00098
---- !u!4 &1659281380
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInternal: {fileID: 0}
-  m_GameObject: {fileID: 1659281379}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 242.58301, y: 119.58984, z: 0}
-  m_LocalScale: {x: 1.5, y: 1.5, z: 1.5}
-  m_Children:
-  - {fileID: 1659281385}
-  - {fileID: 1659281402}
-  m_Father: {fileID: 1785}
-  m_RootOrder: 6
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1659281379
 GameObject:
   m_ObjectHideFlags: 0
@@ -98158,7 +98129,7 @@ Transform:
   - {fileID: 1659281385}
   - {fileID: 1659281402}
   m_Father: {fileID: 1785}
-  m_RootOrder: 6
+  m_RootOrder: 10
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1659281381
 MonoBehaviour:
@@ -98197,21 +98168,6 @@ MonoBehaviour:
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Width: 6
   m_Height: 12
---- !u!4 &1659281385
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInternal: {fileID: 0}
-  m_GameObject: {fileID: 1659281384}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_Children:
-  - {fileID: 1659281392}
-  - {fileID: 1659281397}
-  m_Father: {fileID: 1659281380}
-  m_RootOrder: 0
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1659281384
 GameObject:
   m_ObjectHideFlags: 0
@@ -98411,19 +98367,6 @@ Animation:
   m_PlayAutomatically: 0
   m_AnimatePhysics: 0
   m_CullingType: 0
---- !u!4 &1659281392
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInternal: {fileID: 0}
-  m_GameObject: {fileID: 1659281391}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_Children: []
-  m_Father: {fileID: 1659281385}
-  m_RootOrder: 0
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1659281391
 GameObject:
   m_ObjectHideFlags: 0
@@ -98487,19 +98430,6 @@ MonoBehaviour:
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Width: 116
   m_Height: 37
---- !u!4 &1659281397
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInternal: {fileID: 0}
-  m_GameObject: {fileID: 1659281396}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.6965434, y: 0.38319907, z: 0}
-  m_LocalScale: {x: 0.3801395, y: 0.3801395, z: 0.5}
-  m_Children: []
-  m_Father: {fileID: 1659281385}
-  m_RootOrder: 1
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1659281396
 GameObject:
   m_ObjectHideFlags: 0
@@ -98571,21 +98501,6 @@ MonoBehaviour:
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Width: 114.99963
   m_Height: 73.00098
---- !u!4 &1659281402
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInternal: {fileID: 0}
-  m_GameObject: {fileID: 1659281401}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_Children:
-  - {fileID: 1659281409}
-  - {fileID: 1659281414}
-  m_Father: {fileID: 1659281380}
-  m_RootOrder: 1
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1659281401
 GameObject:
   m_ObjectHideFlags: 0
@@ -98785,19 +98700,6 @@ Animation:
   m_PlayAutomatically: 0
   m_AnimatePhysics: 0
   m_CullingType: 0
---- !u!4 &1659281409
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInternal: {fileID: 0}
-  m_GameObject: {fileID: 1659281408}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_Children: []
-  m_Father: {fileID: 1659281402}
-  m_RootOrder: 0
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1659281408
 GameObject:
   m_ObjectHideFlags: 0
@@ -98861,19 +98763,6 @@ MonoBehaviour:
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Width: 116
   m_Height: 37
---- !u!4 &1659281414
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInternal: {fileID: 0}
-  m_GameObject: {fileID: 1659281413}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.6965434, y: 0.38319907, z: 0}
-  m_LocalScale: {x: 0.3801395, y: 0.3801395, z: 0.5}
-  m_Children: []
-  m_Father: {fileID: 1659281402}
-  m_RootOrder: 1
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1659281413
 GameObject:
   m_ObjectHideFlags: 0

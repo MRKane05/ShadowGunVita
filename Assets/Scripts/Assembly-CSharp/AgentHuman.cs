@@ -1006,7 +1006,8 @@ public class AgentHuman : Agent, IProjectileHitReceiver
 		{
 			return false;
 		}
-		if (WeaponComponent.GetCurrentWeapon().IsBusy())
+		// (No weapon while the player is deactivated during a checkpoint restart)
+		if (WeaponComponent == null || WeaponComponent.GetCurrentWeapon() == null || WeaponComponent.GetCurrentWeapon().IsBusy())
 		{
 			return false;
 		}

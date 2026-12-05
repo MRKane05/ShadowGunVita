@@ -141,7 +141,10 @@ public class Explosion : MonoBehaviour
 			ParticleSystem[] emitters = m_Emitters;
 			foreach (ParticleSystem particleSystem in emitters)
 			{
-				particleSystem.Play();
+				if (particleSystem != null)
+				{
+					particleSystem.Play();
+				}
 			}
 		}
 		if (base.GetComponent<AudioSource>() != null && base.GetComponent<AudioSource>().clip != null)
@@ -176,12 +179,26 @@ public class Explosion : MonoBehaviour
 
 	public void Reset()
 	{
+		// Some explosions lose child particle systems while they play (destroyed by their own stop
+		// action or a clean-up script). Stopping a destroyed one threw, and when that happened during
+		// a checkpoint restart (Mission.LoadLastSave -> ExplosionCache.Reset) the restart died half way:
+		// black screen, player left dead below the level. Skip the missing ones.
 		ParticleSystem[] emitters = m_Emitters;
-		foreach (ParticleSystem particleSystem in emitters)
+		if (emitters != null)
 		{
-			particleSystem.Stop();
+			foreach (ParticleSystem particleSystem in emitters)
+			{
+				if (particleSystem != null)
+				{
+					particleSystem.Stop();
+				}
+			}
 		}
-		base.GetComponent<AudioSource>().Stop();
+		AudioSource audioSource = base.GetComponent<AudioSource>();
+		if (audioSource != null)
+		{
+			audioSource.Stop();
+		}
 		m_Exploded = false;
 		causer = null;
 		damage = m_MaxDamage;

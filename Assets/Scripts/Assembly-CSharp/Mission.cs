@@ -270,6 +270,18 @@ public class Mission : MonoBehaviour
 		StartCoroutine(LoadLastSave(0f));
 	}
 
+	private static void RestartStep(string what, System.Action step)
+	{
+		try
+		{
+			step();
+		}
+		catch (System.Exception e)
+		{
+			Debug.LogError("[Restart] resetting " + what + " failed, carrying on: " + e);
+		}
+	}
+
 	private IEnumerator LoadLastSave(float delay)
 	{
 		MusicManager.Instance.FadeOutMusic(2f);
@@ -282,19 +294,27 @@ public class Mission : MonoBehaviour
 		Player.Instance.Owner.SendMessage("Deactivate");
 		Player.Instance.Owner.Transform.position = new Vector3(0f, -1000f, 0f);
 		yield return new WaitForSeconds(0.1f);
-		ExplosionCache.Reset();
-		CurrentGameZone.Reset();
-		CurrentGameZone.Disable();
-		ProjectileManager.Instance.Reset();
-		if (CamExplosionFXMgr.Instance != null)
+		// Each clean-up step is guarded: an exception in any of them used to end this coroutine on the
+		// spot, leaving the screen black and the dead player parked below the level, with the zone
+		// (and its enemies) still running. Now a failing step is logged and the restart carries on.
+		RestartStep("explosions", delegate { ExplosionCache.Reset(); });
+		RestartStep("game zone", delegate { CurrentGameZone.Reset(); CurrentGameZone.Disable(); });
+		RestartStep("projectiles", delegate { ProjectileManager.Instance.Reset(); });
+		RestartStep("camera effects", delegate
 		{
-			CamExplosionFXMgr.Instance.Reset();
-		}
-		for (int i = 0; i < ManagedGameObject.Count; i++)
+			if (CamExplosionFXMgr.Instance != null)
+			{
+				CamExplosionFXMgr.Instance.Reset();
+			}
+		});
+		RestartStep("managed objects", delegate
 		{
-			ManagedGameObject[i].SetActiveRecursively(true);
-		}
-		SpriteEffectsManager.Instance.ReleaseBloodSprites();
+			for (int i = 0; i < ManagedGameObject.Count; i++)
+			{
+				ManagedGameObject[i].SetActiveRecursively(true);
+			}
+		});
+		RestartStep("blood sprites", delegate { SpriteEffectsManager.Instance.ReleaseBloodSprites(); });
 		Game.Instance.Save_Load();
 		Save_Load();
 		yield return new WaitForEndOfFrame();

@@ -114,7 +114,16 @@ public class ExplosionCache
 		{
 			if (explosion.cacheKey != null && _Cache.ContainsKey(explosion.cacheKey))
 			{
-				Return(explosion);
+				// One broken explosion must not stop the rest being returned (this runs during a
+				// checkpoint restart, which an exception here would abort)
+				try
+				{
+					Return(explosion);
+				}
+				catch (System.Exception e)
+				{
+					Debug.LogWarning("ExplosionCache.Reset: couldn't return " + explosion.name + ": " + e.Message);
+				}
 			}
 		}
 	}

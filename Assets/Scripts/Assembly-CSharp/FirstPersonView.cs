@@ -973,7 +973,7 @@ public class FirstPersonView : MonoBehaviour
 		WeaponBase weapon = (owner.WeaponComponent != null) ? owner.WeaponComponent.GetCurrentWeapon() : null;
 		if (weapon != m_ViewWeapon)
 		{
-			BuildViewModel(weapon, camera);
+			BuildViewModel(weapon, camera, owner.gameObject.layer);
 		}
 		if (m_ViewRoot == null || weapon == null)
 		{
@@ -1139,7 +1139,7 @@ public class FirstPersonView : MonoBehaviour
 	}
 
 	// A plain copy of the current weapon's meshes under the camera, the barrel pointing forward
-	private void BuildViewModel(WeaponBase weapon, Camera camera)
+	private void BuildViewModel(WeaponBase weapon, Camera camera, int ownerLayer)
 	{
 		if (m_ViewRoot != null)
 		{
@@ -1169,7 +1169,11 @@ public class FirstPersonView : MonoBehaviour
 		m_ViewPivot.localPosition = Vector3.zero;
 
 		Transform weaponRoot = weapon.transform;
-		int layer = camera.gameObject.layer;
+		// On the player's own layer, so it's lit exactly like the player and the third-person gun.
+		// (It was on the camera's layer, Default. Level 06's sun only lights the player/enemy layers,
+		// not Default, so the on-screen gun got no sun at all and the weapon shader broke: flat or
+		// blown-out, with no visible texture or bumps.)
+		int layer = (ownerLayer != HiddenLayer) ? ownerLayer : camera.gameObject.layer;
 		Transform muzzle = (weapon.Muzzle != null) ? weapon.Muzzle.transform : null;
 		foreach (MeshFilter filter in weapon.GetComponentsInChildren<MeshFilter>(true))
 		{
