@@ -133,6 +133,7 @@ public class InteractionWeaponBox : InteractionObject
 			break;
 		case E_WeaponType.Gatling:
 			weaponMsg = GuiHUD.E_HudMessageType.E_014_NewWeaponGatling;
+			GameTrophies.Award(GameTrophies.HeavyMetal);
 			break;
 		}
 		GuiHUD.Instance.ShowMessageTimed(weaponMsg, GuiHUD.InfoMessageTime);

@@ -68,6 +68,7 @@ public class Mission : MonoBehaviour
 		AudioListener.volume = 0f;
 		Game.Instance.GameState = E_GameState.Game;
 		Game.Instance.CurrentLevel = Application.loadedLevelName;
+		GameTrophies.LevelStarted();
 		Player.Instance.Owner.GameObject.SetActiveRecursively(false);
 		ExplosionCache.Init();
 		for (int i = 0; i < AgentsCache.Count; i++)

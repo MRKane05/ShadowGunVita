@@ -84,7 +84,10 @@ Shader "MADFINGER/Environment/Weapon (Readable)"
                 fixed4 albedoGloss = tex2D(_MainTex, i.uv);
 
                 float3 N = normalize(i.worldNormal);
-                float3 L = normalize(_WorldSpaceLightPos0.xyz);
+                // Zero light vector (no directional light reaches this layer) would normalise to NaN
+                float lightLen = length(_WorldSpaceLightPos0.xyz);
+                float3 L = (lightLen > 1e-4) ? _WorldSpaceLightPos0.xyz / lightLen : float3(0.0, 1.0, 0.0);
+                float hasLight = (lightLen > 1e-4) ? 1.0 : 0.0;
                 float3 V = normalize(i.worldPos - _WorldSpaceCameraPos);
                 float3 R = reflect(V, N);
 
@@ -93,7 +96,7 @@ Shader "MADFINGER/Environment/Weapon (Readable)"
 
                 // Specular colour: the probe colour's direction, so the highlight picks up the environment's hue
                 half3 probeDir = i.probe / max(length(i.probe), 1e-4);
-                half3 specular = probeDir * specLobe * 2.0;
+                half3 specular = probeDir * specLobe * 2.0 * hasLight;
 
                 // Diffuse: albedo lit by the probe, scaled. Specular is weighted by the gloss in alpha.
                 half3 color = albedoGloss.rgb * i.probe * _SHLightingScale

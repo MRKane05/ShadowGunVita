@@ -636,6 +636,7 @@ public class Game : MonoBehaviour
 		{
 			return; // not a campaign level
 		}
+		GameTrophies.ChapterCompleted(count);
 		bool dlc = count > 10;
 		string key = dlc ? "MissionsUnlocked1" : "MissionsUnlocked";
 		int value = dlc ? (count - 10) : count;
@@ -693,6 +694,7 @@ public class Game : MonoBehaviour
 		Save_Clear();
 		Save_Load();
 		GameDifficulty = difficulty;
+		GameTrophies.CampaignStarted(inDlc); // starts tracking the whole-game trophies
 		if (Dlc == 0)
 		{
 			GuiSniffMinigame.ResetFirstTimeTutorial();

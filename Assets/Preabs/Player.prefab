@@ -1400,6 +1400,21 @@ MonoBehaviour:
   HeightStand: 1.8
   HeightCover: 1.3
   HeightRoll: 1.3
+  FireModeMoveStrength: 0.12
+  FireModeMoveTime: 0.3
+  FireModeMoveSpeed: 1.3
+  KickAnim: Kick
+  KickDamage: 0
+  KickRange: 2
+  KickHitSound: {fileID: 8300000, guid: eebc7ea7985bd8141b2767fec8ae3232, type: 3}
+  KickWallSound: {fileID: 8300000, guid: 6d9e4aa56dfee2044994bf16f59524a6, type: 3}
+  KickWallRange: 1.2
+  KickHalfAngle: 55
+  KickHitTime: 0.3
+  KickDuration: 0.7
+  KickCooldown: 1
+  KickStunTime: 1
+  KickPush: 1
 --- !u!114 &114549592696894348
 MonoBehaviour:
   m_ObjectHideFlags: 1

@@ -118,6 +118,7 @@ public class InteractionObjectCollectible : InteractionObject
 		SaveCollectible();
 		ReportCollectiblesProgress();
 		ShowSkinsUnlocked(cardsBefore, PlayerSkins.CollectedBonusCards());
+		GameTrophies.CheckCollection();
 		Invoke("HideAfterInteraction", num);
 	}
 

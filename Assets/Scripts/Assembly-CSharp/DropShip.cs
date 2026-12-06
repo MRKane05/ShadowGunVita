@@ -223,6 +223,7 @@ public class DropShip : Agent, IBossHealth, IHitZoneOwner
 			{
 				StopAllCoroutines();
 				CancelInvoke();
+				GameTrophies.Award(GameTrophies.Grounded);
 				StartCoroutine(Destroy());
 			}
 		}
@@ -237,6 +238,7 @@ public class DropShip : Agent, IBossHealth, IHitZoneOwner
 			{
 				StopAllCoroutines();
 				CancelInvoke();
+				GameTrophies.Award(GameTrophies.Grounded);
 				StartCoroutine(Destroy());
 			}
 		}

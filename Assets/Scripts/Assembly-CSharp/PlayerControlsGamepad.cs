@@ -398,7 +398,11 @@ public class PlayerControlsGamepad
 	private static int RearTouchTap()
 	{
 		int result = 0;
-		float width = Mathf.Max(1f, UnityEngine.PSVita.PSVitaInput.secondaryTouchWidth);
+		// Rear touches in screen space, so left and right mean the same as on the front of the Vita
+		// (the pad's own coordinates weren't reliable for the split: the direction came out wrong both
+		// ways round). The split is the middle of the screen.
+		UnityEngine.PSVita.PSVitaInput.secondaryTouchIsScreenSpace = true;
+		float width = Mathf.Max(1f, Screen.width);
 		int count = UnityEngine.PSVita.PSVitaInput.touchCountSecondary;
 		for (int i = 0; i < count; i++)
 		{
@@ -417,9 +421,8 @@ public class PlayerControlsGamepad
 					bool still = (touch.position - new Vector2(start.x, start.y)).magnitude <= RearTapMaxMove * width;
 					if (quick && still)
 					{
-						// Swapped after testing: the pad's x runs the other way to how it feels from the
-						// front, so a low x is the player's right-hand side
-						result = (start.x < width * 0.5f) ? 1 : -1;
+						// Right half = d-pad right (next weapon), left half = d-pad left (previous weapon)
+						result = (start.x >= width * 0.5f) ? 1 : -1;
 					}
 				}
 			}

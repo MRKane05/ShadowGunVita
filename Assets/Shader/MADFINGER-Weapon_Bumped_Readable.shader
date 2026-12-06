@@ -110,7 +110,12 @@ Shader "MADFINGER/Environment/Weapon Bumped (Readable)"
                 // Light probes for the bumped normal
                 half3 probe = ShadeSH9(float4(N, 1.0));
 
-                float3 L = normalize(_WorldSpaceLightPos0.xyz);
+                // No directional light reaching this object (e.g. the light's culling mask leaves its layer
+                // out) gives a zero light vector, and normalising zero gives NaN, which wrecked the whole
+                // colour. Fall back to straight down, and drop the specular in that case.
+                float lightLen = length(_WorldSpaceLightPos0.xyz);
+                float3 L = (lightLen > 1e-4) ? _WorldSpaceLightPos0.xyz / lightLen : float3(0.0, 1.0, 0.0);
+                float hasLight = (lightLen > 1e-4) ? 1.0 : 0.0;
                 float3 V = normalize(i.worldPos - _WorldSpaceCameraPos);
                 float3 R = reflect(V, N);
 
@@ -119,7 +124,7 @@ Shader "MADFINGER/Environment/Weapon Bumped (Readable)"
 
                 // Specular colour: the probe colour's direction, guarded against zero length
                 half3 probeDir = probe / max(length(probe), 1e-4);
-                half3 specular = probeDir * specLobe * 2.0;
+                half3 specular = probeDir * specLobe * 2.0 * hasLight;
 
                 half3 color = albedoGloss.rgb * probe * _SHLightingScale
                             + specular * albedoGloss.a;

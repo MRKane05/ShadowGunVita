@@ -231,6 +231,7 @@ public class ComponentPlayer : MonoBehaviour
 
 	private void Update()
 	{
+		GameTrophies.NoteCameraMode(GuiOptions.cameraMode); // for the FPS Pure trophies
 		// Skin test: F8 in the editor, or Select on the Vita, cycles the player skins and saves the
 		// choice for later levels. Select is otherwise unused in game. Vita builds can't be debug
 		// builds, so this is active in every Vita build until removed.
@@ -649,8 +650,20 @@ public class ComponentPlayer : MonoBehaviour
 				continue;
 			}
 			Vector3 direction = (toEnemy.sqrMagnitude > 0.0001f) ? toEnemy.normalized : forward;
-			enemy.OnReceiveRangeDamage(Owner, damage, direction * 2f, E_WeaponType.None);
+			GameTrophies.KickDamageInProgress = true;
+			try
+			{
+				enemy.OnReceiveRangeDamage(Owner, damage, direction * 2f, E_WeaponType.None);
+			}
+			finally
+			{
+				GameTrophies.KickDamageInProgress = false;
+			}
 			hitEnemy = true;
+			if (!enemy.IsAlive)
+			{
+				GameTrophies.KickKill();
+			}
 			if (enemy.IsAlive)
 			{
 				// A voice line from the kicked enemy, on the enemy (ComponentEnemy.PlayKickedVoice). An
@@ -751,6 +764,10 @@ public class ComponentPlayer : MonoBehaviour
 			{
 				// The same route the game uses when they take enough damage (their GOAP plays it)
 				enemy.WorldState.SetWSProperty(E_PropKey.CriticalInjury, true);
+				if (enemy.GetComponent<ComponentEnemyShield>() != null)
+				{
+					GameTrophies.Award(GameTrophies.ShieldBreaker);
+				}
 			}
 			else
 			{
@@ -838,6 +855,7 @@ public class ComponentPlayer : MonoBehaviour
 		}
 		else if (a is AgentActionDeath)
 		{
+			GameTrophies.PlayerDied();
 			Mission.Instance.EndOfMissionFail(GuiHUD.E_HudMessageType.E_DEATH);
 		}
 		else if (a is AgentActionRoll)

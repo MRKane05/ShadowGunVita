@@ -714,6 +714,10 @@ public class AgentHuman : Agent, IProjectileHitReceiver
 		else
 		{
 			WorldState.SetWSProperty(E_PropKey.Event, E_EventTypes.Died);
+			if (!IsPlayer && inAttacker != null && inAttacker.IsPlayer)
+			{
+				GameTrophies.EnemyKilledByPlayer(); // secondary fire mode trophies
+			}
 			// Switch the body's collisions off as soon as it dies, whatever animation state handles the
 			// death (the death states do this too, but not every route through them did). They come
 			// back on when the agent is reused (ResetAgent -> EnableCollisions).
