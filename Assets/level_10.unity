@@ -3582,6 +3582,7 @@ GameObject:
   - component: {fileID: 1068}
   - component: {fileID: 1430}
   - component: {fileID: 1670}
+  - component: {fileID: 448}
   m_Layer: 0
   m_Name: body
   m_TagString: Untagged
@@ -7549,6 +7550,20 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 0
+--- !u!64 &448
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInternal: {fileID: 0}
+  m_GameObject: {fileID: 217}
+  m_Material: {fileID: 0}
+  m_IsTrigger: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Convex: 1
+  m_CookingOptions: 14
+  m_SkinWidth: 0.01
+  m_Mesh: {fileID: 4300000, guid: 33af91bddee72ab43a603aea61923b40, type: 2}
 --- !u!1 &478
 GameObject:
   m_ObjectHideFlags: 0
@@ -23541,7 +23556,7 @@ BoxCollider:
   m_GameObject: {fileID: 217}
   m_Material: {fileID: 0}
   m_IsTrigger: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_Size: {x: 12, y: 20, z: 12}
   m_Center: {x: -0.000022888184, y: 9.187714, z: 0.000024318695}
@@ -61372,6 +61387,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 704eeebd68cdce84f9234f128c128b93, type: 3}
     - {fileID: 8300000, guid: ed4fb7e34bfcea5468157fbcd90d7df5, type: 3}
   Muzzle: {fileID: 0}
+  SoundModeSwitch: {fileID: 0}
   Shells: {fileID: 1551}
 --- !u!114 &1582
 MonoBehaviour:
