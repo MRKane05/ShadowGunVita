@@ -289,6 +289,21 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 	[Range(0f, 1f)]
 	public float m_WaveAmmoDropChance = 1f;
 
+	// Checkpoints within the fight (added): saved as wave A starts, as wave B starts, and once wave B
+	// is cleared. Restarting from one puts the player back at the zone's spawn point and the boss
+	// resumes from that stage (he still plays his spawn animation first).
+	public bool m_StageCheckpoints = true;
+
+	private const int StageStart = 0;
+
+	private const int StageWaveA = 1;
+
+	private const int StageWaveB = 2;
+
+	private const int StagePhase3 = 3;
+
+	private int m_ResumeStage;
+
 	private bool m_Invulnerable;
 
 	private float m_LastInvulnerableHitSound;
@@ -480,6 +495,25 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 		m_Invulnerable = false;
 		m_PendingWaveHitPoints = m_WaveA.isUsed ? m_2ndPhaseHitPoints : (m_WaveB.isUsed ? m_3rdPhaseHitPoints : -1f);
 		ResetBossWaveZones();
+		m_ResumeStage = SavedStage();
+		if (m_ResumeStage == StageWaveA)
+		{
+			m_HitPoints = m_2ndPhaseHitPoints;
+			m_PendingWaveHitPoints = -1f;
+			m_Invulnerable = true; // the wave is about to start
+		}
+		else if (m_ResumeStage == StageWaveB)
+		{
+			m_HitPoints = m_3rdPhaseHitPoints;
+			m_PendingWaveHitPoints = -1f;
+			m_Invulnerable = true;
+		}
+		else if (m_ResumeStage == StagePhase3)
+		{
+			m_HitPoints = m_3rdPhaseHitPoints;
+			m_PendingWaveHitPoints = -1f;
+		}
+
 		m_Animations.Stop();
 		m_Animations.playAutomatically = false;
 		m_AnimInfo.Spawn.SampleAnimation(base.gameObject, 0.01f);
@@ -608,12 +642,35 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 		yield return null;
 		SetMines(m_Phase2Mines, false);
 		SetMines(m_Phase3Mines, false);
+		if (m_ResumeStage != StageStart)
+		{
+			// The zone saved over the checkpoint (without the stage) as it started; put it back. Done
+			// here, not in Enable: a restart resets the boss (Enable, then Disable at once) while the
+			// dead player is parked under the level, and a save then would record that.
+			SaveCheckpoint(m_ResumeStage, false);
+		}
 		yield return StartCoroutine(Spawn());
-		yield return StartCoroutine(Phase_1());
-		yield return StartCoroutine(RunBossWave(m_WaveA, m_WaveB.isUsed ? m_3rdPhaseHitPoints : -1f));
-		yield return StartCoroutine(Phase_2());
-		bool roared = m_WaveB.isUsed;
-		yield return StartCoroutine(RunBossWave(m_WaveB, -1f));
+		int stage = m_ResumeStage;
+		if (stage == StageStart)
+		{
+			yield return StartCoroutine(Phase_1());
+		}
+		if (stage <= StageWaveA)
+		{
+			yield return StartCoroutine(RunBossWave(m_WaveA, m_WaveB.isUsed ? m_3rdPhaseHitPoints : -1f, StageWaveA, StageStart));
+			yield return StartCoroutine(Phase_2());
+		}
+		else
+		{
+			m_CurrentBossFightPhase = 2; // resuming after phase 2: its mines are already down
+			SetMines(m_Phase2Mines, true);
+		}
+		bool roared = false;
+		if (stage <= StageWaveB)
+		{
+			roared = m_WaveB.isUsed;
+			yield return StartCoroutine(RunBossWave(m_WaveB, -1f, StageWaveB, StagePhase3));
+		}
 		yield return StartCoroutine(Phase_3(!roared));
 		yield return StartCoroutine(Death());
 	}
@@ -775,13 +832,14 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 
 	// ---- Boss waves -------------------------------------------------------------------------
 
-	private IEnumerator RunBossWave(BossWave wave, float nextWaveHitPoints)
+	private IEnumerator RunBossWave(BossWave wave, float nextWaveHitPoints, int startCheckpoint, int clearedCheckpoint)
 	{
 		if (wave == null || !wave.isUsed)
 		{
 			yield break;
 		}
 		m_Invulnerable = true;
+		SaveCheckpoint(startCheckpoint, true);
 		m_PendingWaveHitPoints = -1f;
 		CancelInvoke("PlayIdleSound");
 		// Let the current attack finish (he can't be hurt meanwhile), then stand down
@@ -826,11 +884,71 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 			}
 		}
 		StopCoroutine(taunts);
+		if (clearedCheckpoint != StageStart)
+		{
+			SaveCheckpoint(clearedCheckpoint, true);
+		}
 		yield return new WaitForSeconds(1.5f);
 		m_PendingWaveHitPoints = nextWaveHitPoints;
 		yield return StartCoroutine(PlayHowling()); // back to the fight
 		m_Animations.CrossFadeQueued(m_AnimInfo.Idle.name, 0.3f, QueueMode.PlayNow).AddMixingTransform(m_AnimMixinRoot);
 		m_Invulnerable = false;
+	}
+
+	private static string StageKey()
+	{
+		return string.Concat(Game.Instance.GameType, "BossStage");
+	}
+
+	// The stage to resume from: only from a save for this level and this zone that carries one
+	private int SavedStage()
+	{
+		if (!m_StageCheckpoints || Game.Instance == null || Mission.Instance == null)
+		{
+			return StageStart;
+		}
+		DictionaryFile save = Game.Instance.Save_LoadedFile;
+		if (save == null || !save.HasKey(StageKey()))
+		{
+			return StageStart;
+		}
+		if (save.GetString(string.Concat(Game.Instance.GameType, "Level"), string.Empty) != Application.loadedLevelName || save.GetInt(string.Concat(Game.Instance.GameType, "GameZone"), -1) != Mission.Instance.GameZoneIndex)
+		{
+			return StageStart;
+		}
+		int stage = save.GetInt(StageKey(), StageStart);
+		// Only stages whose waves are set up (otherwise start over)
+		if ((stage == StageWaveA && !m_WaveA.isUsed) || ((stage == StageWaveB || stage == StagePhase3) && !m_WaveB.isUsed))
+		{
+			return StageStart;
+		}
+		return Mathf.Clamp(stage, StageStart, StagePhase3);
+	}
+
+	// Writes the same save a game zone does on entry, plus the boss stage
+	private void SaveCheckpoint(int stage, bool showMessage)
+	{
+		if (!m_StageCheckpoints || stage == StageStart || Game.Instance == null || Mission.Instance == null || !IsAlive)
+		{
+			return;
+		}
+		try
+		{
+			DictionaryFile df = new DictionaryFile();
+			Game.Instance.Save_Save(ref df);
+			Mission.Instance.Save_Save(ref df);
+			df.SetInt(StageKey(), stage);
+			df.Save(Game.Instance.GetSaveFileName());
+		}
+		catch (Exception e)
+		{
+			Debug.LogWarning("MongoMain: couldn't save the boss checkpoint: " + e.Message);
+			return;
+		}
+		if (showMessage && GuiHUD.Instance != null)
+		{
+			GuiHUD.Instance.ShowMessageTimed(GuiHUD.E_HudMessageType.E_002_Checkpoint, GuiHUD.InfoMessageTime);
+		}
 	}
 
 	private IEnumerator WaveTaunts()
