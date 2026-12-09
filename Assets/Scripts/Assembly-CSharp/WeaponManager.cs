@@ -72,6 +72,11 @@ internal class WeaponManager : MonoBehaviour
 		WeaponsCache[weapon.WeaponType].Return(weapon.gameObject);
 	}
 
+	public bool HasAmmo(E_WeaponType type)
+	{
+		return AmmoCache.ContainsKey(type) && AmmoCache[type] != null;
+	}
+
 	public AmmoBox GetAmmo(E_WeaponType type)
 	{
 		if (!AmmoCache.ContainsKey(type))

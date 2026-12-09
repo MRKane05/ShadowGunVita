@@ -52,10 +52,21 @@ public class ExplosionCache
 
 	public Explosion Get(Explosion inPrefab, Vector3 inPosition, Quaternion inRotation, Transform[] inNoBlocking)
 	{
+		if (inPrefab == null)
+		{
+			return null;
+		}
 		if (!_Cache.ContainsKey(inPrefab))
 		{
-			Debug.LogError("ExplosionCache: unknown type " + inPrefab);
-			return null;
+			// Not in this level's list (Mission > ExplosionCache > Definition): add a small cache for it
+			// rather than failing, so a script can use any explosion prefab
+			Debug.LogWarning("ExplosionCache: " + inPrefab + " isn't in this level's explosion list; adding it");
+			ExplosionPrefabCache added = new ExplosionPrefabCache();
+			added.m_Prefab = inPrefab;
+			added.m_InitialCacheSize = 2;
+			Definition.Add(added);
+			_Cache[inPrefab] = added;
+			added.Init();
 		}
 		if (_Cache[inPrefab] == null)
 		{

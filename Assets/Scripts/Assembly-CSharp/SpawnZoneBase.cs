@@ -180,6 +180,26 @@ public abstract class SpawnZoneBase : MonoBehaviour
 		EnemiesAlive.Clear();
 	}
 
+	// For scripts that run their own waves (the final boss): spawns now if not already started.
+	public bool StartSpawnNow()
+	{
+		if (State != E_State.E_WAITING_FOR_START)
+		{
+			return false;
+		}
+		StartSpawn();
+		return true;
+	}
+
+	// Spawned and every enemy dead (a zone whose spawn points are all above the difficulty also counts)
+	public bool IsCleared
+	{
+		get
+		{
+			return State == E_State.E_IN_PROGRESS && EnemiesAlive.Count == 0;
+		}
+	}
+
 	protected void StartSpawn()
 	{
 		MyGameZone.EnableAllActiveInteractionInFight(false);

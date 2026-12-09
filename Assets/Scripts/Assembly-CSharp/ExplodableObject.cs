@@ -90,7 +90,7 @@ public class ExplodableObject : MonoBehaviour, IGameZoneControledObject, IHitZon
 		if (m_Explosion != null)
 		{
 			Explosion explosion = Mission.Instance.ExplosionCache.Get(m_Explosion, m_ExplosionOrigin.position, m_ExplosionOrigin.rotation);
-			if (!explosion && m_ExplosionDamage >= 0f)
+			if (explosion != null && m_ExplosionDamage >= 0f) // was inverted: set damage on a null explosion
 			{
 				explosion.damage = m_ExplosionDamage;
 			}

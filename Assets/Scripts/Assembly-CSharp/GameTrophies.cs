@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 // Trophies: the 32 in the trophy pack (IDs must match the pack), when they unlock, and the counters
@@ -74,6 +75,18 @@ public static class GameTrophies
 	public static bool KickDamageInProgress;
 
 	private static bool s_SentToVita;
+
+	// Awards go to the Vita one at a time: each waits for the trophy system's reply (awarded,
+	// already awarded, failed or error) before the next is sent. Sending them all in one frame (as
+	// happened at start-up with many trophies unlocked) can overload the NP toolkit.
+	// (fully named: the game has its own Queue<T>, which takes precedence)
+	private static readonly System.Collections.Generic.Queue<int> s_VitaQueue = new System.Collections.Generic.Queue<int>();
+
+	private static bool s_AwaitingVitaReply;
+
+	private static float s_VitaReplyTimeout;
+
+	private const float VitaReplyWait = 5f;
 
 	public static bool IsUnlocked(int id)
 	{
@@ -285,14 +298,50 @@ public static class GameTrophies
 		{
 			return; // sent with the rest once trophies are available (OnTrophiesAvailable)
 		}
+		if (!s_VitaQueue.Contains(id))
+		{
+			s_VitaQueue.Enqueue(id);
+		}
+	}
+
+	// Called every frame by PSVita_Trophies: sends the next queued award once the last one is answered
+	public static void PumpVitaQueue()
+	{
+		if (!IsVita || !s_SentToVita)
+		{
+			return;
+		}
+		if (s_AwaitingVitaReply)
+		{
+			if (Time.realtimeSinceStartup < s_VitaReplyTimeout)
+			{
+				return;
+			}
+			Debug.LogWarning("[Trophy] no reply from the trophy system; carrying on");
+			s_AwaitingVitaReply = false;
+		}
+		if (s_VitaQueue.Count == 0)
+		{
+			return;
+		}
+		int id = s_VitaQueue.Dequeue();
 		try
 		{
+			s_AwaitingVitaReply = true;
+			s_VitaReplyTimeout = Time.realtimeSinceStartup + VitaReplyWait;
 			Sony.NP.Trophies.AwardTrophy(id);
 		}
 		catch (Exception e)
 		{
+			s_AwaitingVitaReply = false;
 			Debug.LogWarning("[Trophy] couldn't award " + id + ": " + e.Message);
 		}
+	}
+
+	// The trophy system answered the last award (whatever the answer)
+	public static void OnVitaAwardReply()
+	{
+		s_AwaitingVitaReply = false;
 	}
 
 	// Called by PSVita_Trophies once the trophy pack is registered: sends every trophy unlocked so far

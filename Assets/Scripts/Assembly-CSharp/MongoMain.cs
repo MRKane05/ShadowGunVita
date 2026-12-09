@@ -103,6 +103,44 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 		}
 	}
 
+	// Boss waves (added): between boss phases the boss stops attacking, can't be hurt and taunts
+	// while the player clears a set of enemies. A wave is a list of steps run in order; each step
+	// starts one spawn zone (a SpawnZoneOnEvent with no events of its own, so only the boss starts it).
+	[Serializable]
+	public class BossWaveStep
+	{
+		public SpawnZoneBase m_SpawnZone;
+
+		// Seconds after the previous step before this one spawns
+		public float m_Delay;
+
+		// On: the next step waits until this step's enemies are all dead (e.g. spiders and drones
+		// once the Shielders are down). Off: the next step follows straight away, so the two groups
+		// fight together (e.g. mutants alongside the Shielders).
+		public bool m_WaitUntilCleared = true;
+	}
+
+	[Serializable]
+	public class BossWave
+	{
+		public List<BossWaveStep> m_Steps = new List<BossWaveStep>();
+
+		public bool isUsed
+		{
+			get
+			{
+				foreach (BossWaveStep step in m_Steps)
+				{
+					if (step != null && step.m_SpawnZone != null)
+					{
+						return true;
+					}
+				}
+				return false;
+			}
+		}
+	}
+
 	[Serializable]
 	public class AnimInfo
 	{
@@ -142,11 +180,49 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 
 		public AudioClip DeathSpeech;
 
+		// Shuffled order (added): every line plays once before any repeats, and a new round never
+		// starts with the line that ended the last one, so he doesn't say the same thing twice running.
+		[NonSerialized]
+		private List<int> m_IdleOrder = new List<int>();
+
+		[NonSerialized]
+		private int m_LastIdle = -1;
+
 		public AudioClip IdleSpeechRandom
 		{
 			get
 			{
-				return (IdleSpeeches.Length > 0) ? IdleSpeeches[Random.Range(0, IdleSpeeches.Length)] : null;
+				if (IdleSpeeches == null || IdleSpeeches.Length == 0)
+				{
+					return null;
+				}
+				if (m_IdleOrder == null)
+				{
+					m_IdleOrder = new List<int>();
+				}
+				if (m_IdleOrder.Count == 0)
+				{
+					for (int i = 0; i < IdleSpeeches.Length; i++)
+					{
+						m_IdleOrder.Add(i);
+					}
+					for (int i = m_IdleOrder.Count - 1; i > 0; i--)
+					{
+						int j = Random.Range(0, i + 1);
+						int swap = m_IdleOrder[i];
+						m_IdleOrder[i] = m_IdleOrder[j];
+						m_IdleOrder[j] = swap;
+					}
+					if (m_IdleOrder.Count > 1 && m_IdleOrder[0] == m_LastIdle)
+					{
+						int swap = m_IdleOrder[0];
+						m_IdleOrder[0] = m_IdleOrder[m_IdleOrder.Count - 1];
+						m_IdleOrder[m_IdleOrder.Count - 1] = swap;
+					}
+				}
+				m_LastIdle = m_IdleOrder[0];
+				m_IdleOrder.RemoveAt(0);
+				return IdleSpeeches[m_LastIdle];
 			}
 		}
 	}
@@ -166,6 +242,70 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 	public float m_MaxWaitTimeInPhase1 = 10f;
 
 	public float m_MaxWaitTimeInPhase2 = 10f;
+
+	// Phase 3 (added): below this health it fires two weapons at once with short pauses. Its
+	// reinforcements come from the phase 2 waves.
+	public float m_3rdPhaseHitPoints = 250f;
+
+	public float m_MinWaitTimeInPhase3 = 2f;
+
+	public float m_MaxWaitTimeInPhase3 = 5f;
+
+	// Death explosions (added): m_DestroyParticles was never filled in, so the boss died with no
+	// explosions. These go off around its body during the death animation (no damage).
+	public Explosion m_DeathExplosion;
+
+	public int m_DeathExplosionCount = 7;
+
+	// Arena mines (added): mines placed in the arena under this game zone, kept off until the boss
+	// reaches that phase, then switched on when it roars into it, to close off parts of the floor.
+	public Mine[] m_Phase2Mines = new Mine[0];
+
+	public Mine[] m_Phase3Mines = new Mine[0];
+
+	// Boss waves (added). Wave A runs between phases 1 and 2, wave B between phases 2 and 3. When
+	// either is set up, the old reinforcement waves (m_Phase1_Waves/m_Phase2_Waves) are no longer
+	// sent during the boss phases.
+	public BossWave m_WaveA = new BossWave();
+
+	public BossWave m_WaveB = new BossWave();
+
+	// Phase 3 pressure: these zones (e.g. mutants on the balconies) are sent one after another
+	// during phase 3, the next only once the last is dead.
+	public SpawnZoneBase[] m_Phase3Reinforcements = new SpawnZoneBase[0];
+
+	public float m_Phase3ReinforcementDelay = 6f;
+
+	// Taunts while a wave is on (from m_Speeches.IdleSpeeches)
+	public float m_WaveTauntMinInterval = 7f;
+
+	public float m_WaveTauntMaxInterval = 12f;
+
+	// Played (at most every 0.35 s) when the player shoots the boss while it can't be hurt
+	public AudioClip m_InvulnerableHitSound;
+
+	// Ammo from enemies sent by the boss: chance each one drops a clip for whichever of the player's
+	// weapons is lowest, so the player needn't leave the fight to find a box.
+	[Range(0f, 1f)]
+	public float m_WaveAmmoDropChance = 1f;
+
+	private bool m_Invulnerable;
+
+	private float m_LastInvulnerableHitSound;
+
+	private float m_PendingWaveHitPoints = -1f;
+
+	private readonly List<Agent> m_TrackedWaveEnemies = new List<Agent>();
+
+	private readonly List<SpawnZoneBase> m_TrackedZones = new List<SpawnZoneBase>();
+
+	private bool usesBossWaves
+	{
+		get
+		{
+			return m_WaveA.isUsed || m_WaveB.isUsed;
+		}
+	}
 
 	public bool m_TestAnims;
 
@@ -243,7 +383,7 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 	{
 		get
 		{
-			return false;
+			return m_Invulnerable;
 		}
 	}
 
@@ -337,6 +477,9 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 		m_CurrentWave = 0;
 		m_CurrentWavePhase = 0;
 		m_HitPoints = m_DefaultHitPoints;
+		m_Invulnerable = false;
+		m_PendingWaveHitPoints = m_WaveA.isUsed ? m_2ndPhaseHitPoints : (m_WaveB.isUsed ? m_3rdPhaseHitPoints : -1f);
+		ResetBossWaveZones();
 		m_Animations.Stop();
 		m_Animations.playAutomatically = false;
 		m_AnimInfo.Spawn.SampleAnimation(base.gameObject, 0.01f);
@@ -361,6 +504,9 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 		m_Animations.playAutomatically = false;
 		m_WeaponComp.enabled = false;
 		m_HitPoints = 0f;
+		m_Invulnerable = false;
+		m_TrackedWaveEnemies.Clear();
+		m_TrackedZones.Clear();
 		StopAllCoroutines();
 		CancelInvoke();
 		base.gameObject.SetActiveRecursively(false);
@@ -401,7 +547,19 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 	internal void TakeDamage(Agent inAttacker, float inDamage, HitZone inHitZone)
 	{
 		DebugUtils.Assert(IsAlive && base.enabled && base.gameObject.active);
+		if (m_Invulnerable)
+		{
+			PlayInvulnerableHit();
+			return;
+		}
 		m_HitPoints -= inDamage;
+		if (m_PendingWaveHitPoints > 0f && m_HitPoints <= m_PendingWaveHitPoints)
+		{
+			// A wave is due here: stop at the threshold so a burst can't skip it (or kill him early)
+			m_HitPoints = m_PendingWaveHitPoints;
+			m_Invulnerable = true;
+			return;
+		}
 		if (m_HitPoints < 0f)
 		{
 			StopAllCoroutines();
@@ -446,9 +604,17 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 			yield return StartCoroutine(TestAnims());
 			yield break;
 		}
+		// The game zone switches every mine in it on as it starts; the arena's wait for their phase
+		yield return null;
+		SetMines(m_Phase2Mines, false);
+		SetMines(m_Phase3Mines, false);
 		yield return StartCoroutine(Spawn());
 		yield return StartCoroutine(Phase_1());
+		yield return StartCoroutine(RunBossWave(m_WaveA, m_WaveB.isUsed ? m_3rdPhaseHitPoints : -1f));
 		yield return StartCoroutine(Phase_2());
+		bool roared = m_WaveB.isUsed;
+		yield return StartCoroutine(RunBossWave(m_WaveB, -1f));
+		yield return StartCoroutine(Phase_3(!roared));
 		yield return StartCoroutine(Death());
 	}
 
@@ -478,15 +644,39 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 	private IEnumerator Phase_2()
 	{
 		m_CurrentBossFightPhase = 2;
+		SetMines(m_Phase2Mines, true);
 		if (m_WeaponComp.IsFireing())
 		{
 			Debug.LogError("It is imposible weapon can't run in this moment");
 		}
 		m_CurrentWave = 0;
-		while (m_HitPoints > 0f)
+		while (m_HitPoints > m_3rdPhaseHitPoints)
 		{
 			yield return StartCoroutine(Fight_Phase_2());
-			yield return StartCoroutine(NoFight(0f, m_MinWaitTimeInPhase2, m_MaxWaitTimeInPhase2));
+			yield return StartCoroutine(NoFight(m_3rdPhaseHitPoints, m_MinWaitTimeInPhase2, m_MaxWaitTimeInPhase2));
+		}
+	}
+
+	private IEnumerator Phase_3(bool roar)
+	{
+		m_CurrentBossFightPhase = 3;
+		SetMines(m_Phase3Mines, true);
+		if (roar)
+		{
+			yield return StartCoroutine(PlayHowling()); // a roar to mark the change
+		}
+		if (m_Phase3Reinforcements != null && m_Phase3Reinforcements.Length > 0)
+		{
+			StartCoroutine(Phase3Reinforcements());
+		}
+		while (m_HitPoints > 0f)
+		{
+			m_WeaponComp.Phase3_StartFire();
+			while (m_HitPoints > 0f && m_WeaponComp.IsFireing())
+			{
+				yield return new WaitForSeconds(0.5f);
+			}
+			yield return StartCoroutine(NoFight(0f, m_MinWaitTimeInPhase3, m_MaxWaitTimeInPhase3));
 		}
 	}
 
@@ -510,7 +700,7 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 			Debug.LogError("It is imposible weapon can't run in this moment");
 		}
 		m_WeaponComp.Phase2_StartFire();
-		while (m_HitPoints > 0f && m_WeaponComp.IsFireing())
+		while (m_HitPoints > m_3rdPhaseHitPoints && m_WeaponComp.IsFireing())
 		{
 			yield return new WaitForSeconds(0.5f);
 		}
@@ -524,7 +714,11 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 		{
 			Invoke("PlayIdleSound", Random.Range(3.5f, 56.5f));
 		}
-		if (CanSpawnReinforcement())
+		if (usesBossWaves)
+		{
+			yield return StartCoroutine(SpawnReinforcementPhase(false)); // the roar (heart window) only
+		}
+		else if (CanSpawnReinforcement())
 		{
 			yield return StartCoroutine(SpawnReinforcementPhase(true));
 			SpawningWave wave = GetCurrentSpawningWave();
@@ -547,7 +741,7 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 	private IEnumerator SpawnReinforcementPhase(bool inReinforcement)
 	{
 		yield return StartCoroutine(PlayHowling());
-		if (inReinforcement)
+		if (inReinforcement && !usesBossWaves)
 		{
 			SpawnReinforcement();
 		}
@@ -560,7 +754,13 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 	private IEnumerator Death()
 	{
 		m_WeaponComp.enabled = false;
-		m_CurrentBossFightPhase = 3;
+		m_CurrentBossFightPhase = 4;
+		m_Invulnerable = false;
+		m_TrackedWaveEnemies.Clear();
+		m_TrackedZones.Clear();
+		StartCoroutine(DeathExplosions());
+		SetMines(m_Phase2Mines, false);
+		SetMines(m_Phase3Mines, false);
 		if (m_DeathEvent != null)
 		{
 			Mission.Instance.SendGameEvent(m_DeathEvent);
@@ -573,8 +773,293 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 		base.gameObject.SetActiveRecursively(false);
 	}
 
+	// ---- Boss waves -------------------------------------------------------------------------
+
+	private IEnumerator RunBossWave(BossWave wave, float nextWaveHitPoints)
+	{
+		if (wave == null || !wave.isUsed)
+		{
+			yield break;
+		}
+		m_Invulnerable = true;
+		m_PendingWaveHitPoints = -1f;
+		CancelInvoke("PlayIdleSound");
+		// Let the current attack finish (he can't be hurt meanwhile), then stand down
+		float stopBy = Time.timeSinceLevelLoad + 4f;
+		while (m_WeaponComp.IsFireing() && Time.timeSinceLevelLoad < stopBy)
+		{
+			yield return new WaitForSeconds(0.25f);
+		}
+		m_WeaponComp.StopFireing();
+		while (isPlayingDamageAnim)
+		{
+			yield return new WaitForSeconds(0.25f);
+		}
+		yield return StartCoroutine(PlayHowling()); // calls them in
+		m_Animations.CrossFadeQueued(m_AnimInfo.Idle.name, 0.3f, QueueMode.PlayNow).AddMixingTransform(m_AnimMixinRoot);
+		Coroutine taunts = StartCoroutine(WaveTaunts());
+		foreach (BossWaveStep step in wave.m_Steps)
+		{
+			if (step == null || step.m_SpawnZone == null)
+			{
+				continue;
+			}
+			if (step.m_Delay > 0f)
+			{
+				yield return new WaitForSeconds(step.m_Delay);
+			}
+			StartZone(step.m_SpawnZone);
+			if (step.m_WaitUntilCleared)
+			{
+				while (!step.m_SpawnZone.IsCleared)
+				{
+					yield return new WaitForSeconds(0.25f);
+				}
+			}
+		}
+		// Every group must be dead before the boss carries on
+		foreach (BossWaveStep step in wave.m_Steps)
+		{
+			while (step != null && step.m_SpawnZone != null && !step.m_SpawnZone.IsCleared)
+			{
+				yield return new WaitForSeconds(0.25f);
+			}
+		}
+		StopCoroutine(taunts);
+		yield return new WaitForSeconds(1.5f);
+		m_PendingWaveHitPoints = nextWaveHitPoints;
+		yield return StartCoroutine(PlayHowling()); // back to the fight
+		m_Animations.CrossFadeQueued(m_AnimInfo.Idle.name, 0.3f, QueueMode.PlayNow).AddMixingTransform(m_AnimMixinRoot);
+		m_Invulnerable = false;
+	}
+
+	private IEnumerator WaveTaunts()
+	{
+		yield return new WaitForSeconds(Random.Range(2f, 4f));
+		while (m_Invulnerable && IsAlive)
+		{
+			if (!m_Audio.isPlaying)
+			{
+				PlayIdleSound();
+			}
+			yield return new WaitForSeconds(Random.Range(m_WaveTauntMinInterval, m_WaveTauntMaxInterval));
+		}
+	}
+
+	private IEnumerator Phase3Reinforcements()
+	{
+		int next = 0;
+		while (IsAlive && m_CurrentBossFightPhase == 3)
+		{
+			yield return new WaitForSeconds(m_Phase3ReinforcementDelay);
+			SpawnZoneBase zone = m_Phase3Reinforcements[next % m_Phase3Reinforcements.Length];
+			next++;
+			if (zone == null)
+			{
+				continue;
+			}
+			zone.Reset();
+			StartZone(zone);
+			while (IsAlive && !zone.IsCleared)
+			{
+				yield return new WaitForSeconds(0.5f);
+			}
+		}
+	}
+
+	private void StartZone(SpawnZoneBase zone)
+	{
+		if (!zone.gameObject.activeInHierarchy)
+		{
+			zone.Enable();
+		}
+		if (!zone.StartSpawnNow())
+		{
+			Debug.LogWarning("MongoMain: spawn zone " + zone.name + " was already started");
+		}
+		if (!m_TrackedZones.Contains(zone))
+		{
+			m_TrackedZones.Add(zone);
+		}
+		if (m_TrackedZones.Count == 1)
+		{
+			StartCoroutine(TrackWaveEnemies());
+		}
+	}
+
+	private void ResetBossWaveZones()
+	{
+		foreach (BossWave wave in new BossWave[] { m_WaveA, m_WaveB })
+		{
+			foreach (BossWaveStep step in wave.m_Steps)
+			{
+				if (step != null && step.m_SpawnZone != null)
+				{
+					step.m_SpawnZone.Reset();
+				}
+			}
+		}
+		if (m_Phase3Reinforcements != null)
+		{
+			foreach (SpawnZoneBase zone in m_Phase3Reinforcements)
+			{
+				if (zone != null)
+				{
+					zone.Reset();
+				}
+			}
+		}
+		m_TrackedWaveEnemies.Clear();
+		m_TrackedZones.Clear();
+	}
+
+	// Watches the enemies the boss sent and drops ammo where each one dies
+	private IEnumerator TrackWaveEnemies()
+	{
+		while (IsAlive && m_TrackedZones.Count > 0)
+		{
+			foreach (SpawnZoneBase zone in m_TrackedZones)
+			{
+				for (int i = 0; i < zone.GetEnemyCount(); i++)
+				{
+					Agent enemy = zone.GetEnemy(i);
+					if (enemy != null && enemy.IsAlive && !m_TrackedWaveEnemies.Contains(enemy))
+					{
+						m_TrackedWaveEnemies.Add(enemy);
+					}
+				}
+			}
+			for (int j = m_TrackedWaveEnemies.Count - 1; j >= 0; j--)
+			{
+				Agent enemy = m_TrackedWaveEnemies[j];
+				if (enemy == null)
+				{
+					m_TrackedWaveEnemies.RemoveAt(j);
+				}
+				else if (!enemy.IsAlive)
+				{
+					m_TrackedWaveEnemies.RemoveAt(j);
+					if (Random.value < m_WaveAmmoDropChance)
+					{
+						DropAmmoFor(enemy.Position);
+					}
+				}
+			}
+			yield return new WaitForSeconds(0.2f);
+		}
+	}
+
+	private void DropAmmoFor(Vector3 where)
+	{
+		if (Player.Instance == null || Player.Instance.Owner == null || Mission.Instance == null || Mission.Instance.CurrentGameZone == null || WeaponManager.Instance == null)
+		{
+			return;
+		}
+		ComponentWeapons weapons = Player.Instance.Owner.WeaponComponent;
+		if (weapons == null || weapons.Weapons == null)
+		{
+			return;
+		}
+		// The weapon with the least ammo left (as a share of what it holds)
+		E_WeaponType best = E_WeaponType.None;
+		float lowest = 2f;
+		foreach (KeyValuePair<E_WeaponType, WeaponBase> pair in weapons.Weapons)
+		{
+			WeaponBase weapon = pair.Value;
+			if (weapon == null || weapon.IsFull || weapon.MaxAmmoInWeapon <= 0 || !WeaponManager.Instance.HasAmmo(pair.Key))
+			{
+				continue;
+			}
+			float share = (float)weapon.WeaponAmmo / weapon.MaxAmmoInWeapon;
+			if (share < lowest)
+			{
+				lowest = share;
+				best = pair.Key;
+			}
+		}
+		if (best == E_WeaponType.None)
+		{
+			return; // everything full
+		}
+		// On the walkable floor below (drones die in the air), where the player can reach it
+		UnityEngine.AI.NavMeshHit hit;
+		int flyer = UnityEngine.AI.NavMesh.GetAreaFromName("Flyer");
+		int mask = (flyer >= 0) ? ~(1 << flyer) : UnityEngine.AI.NavMesh.AllAreas;
+		if (UnityEngine.AI.NavMesh.SamplePosition(where, out hit, 6f, mask))
+		{
+			where = hit.position;
+		}
+		Mission.Instance.CurrentGameZone.RegisterDroppedAmmoClip(best, where + Vector3.up * 0.7f);
+	}
+
+	private void PlayInvulnerableHit()
+	{
+		if (m_InvulnerableHitSound != null && Time.timeSinceLevelLoad - m_LastInvulnerableHitSound > 0.35f)
+		{
+			m_LastInvulnerableHitSound = Time.timeSinceLevelLoad;
+			m_Audio.PlayOneShot(m_InvulnerableHitSound, 0.6f);
+		}
+	}
+
+	private static void SetMines(Mine[] mines, bool on)
+	{
+		if (mines == null)
+		{
+			return;
+		}
+		foreach (Mine mine in mines)
+		{
+			if (mine == null)
+			{
+				continue;
+			}
+			if (on)
+			{
+				mine.Enable();
+			}
+			else
+			{
+				mine.Disable();
+			}
+		}
+	}
+
+	private IEnumerator DeathExplosions()
+	{
+		if (m_DeathExplosion == null || Mission.Instance == null)
+		{
+			yield break;
+		}
+		Transform[] around = { m_DZHearth, m_DZHowling, base.transform };
+		for (int i = 0; i < m_DeathExplosionCount; i++)
+		{
+			SpawnDeathExplosion(around[i % around.Length], 1.5f);
+			yield return new WaitForSeconds(Random.Range(0.2f, 0.5f));
+		}
+	}
+
+	private void SpawnDeathExplosion(Transform at, float spread)
+	{
+		if (m_DeathExplosion == null || at == null || Mission.Instance == null)
+		{
+			return;
+		}
+		Vector3 position = at.position + Random.insideUnitSphere * spread;
+		Explosion explosion = Mission.Instance.ExplosionCache.Get(m_DeathExplosion, position, Quaternion.identity);
+		if (explosion != null)
+		{
+			explosion.damage = 0f; // show only
+			explosion.damageRadius = 0f;
+		}
+	}
+
 	public void AnimNotify_PlayDestroyParticle(int inParticleIndex)
 	{
+		if ((inParticleIndex >= m_DestroyParticles.Length || m_DestroyParticles[inParticleIndex] == null) && m_DeathExplosion != null)
+		{
+			SpawnDeathExplosion(m_DZHearth, 0.5f); // the death animation's own cues, now with an explosion
+			return;
+		}
 		if (inParticleIndex < m_DestroyParticles.Length && m_DestroyParticles[inParticleIndex] != null)
 		{
 			ParticleSystem[] componentsInChildren = m_DestroyParticles[inParticleIndex].GetComponentsInChildren<ParticleSystem>();
@@ -621,6 +1106,12 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 		currentSpawningWave.Activate_SpawnZone();
 	}
 
+	// Phase 3 has no waves of its own: it reuses phase 2's
+	private int WavePhase(int fightPhase)
+	{
+		return (fightPhase > 2) ? 2 : fightPhase;
+	}
+
 	private SpawningWave GetCurrentSpawningWave()
 	{
 		if (m_CurrentWavePhase == 1 && m_CurrentWave < m_Phase1_Waves.Count)
@@ -636,9 +1127,9 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 
 	private void NextSpawningWave()
 	{
-		if (m_CurrentBossFightPhase != m_CurrentWavePhase)
+		if (WavePhase(m_CurrentBossFightPhase) != m_CurrentWavePhase)
 		{
-			m_CurrentWavePhase = m_CurrentBossFightPhase;
+			m_CurrentWavePhase = WavePhase(m_CurrentBossFightPhase);
 			m_CurrentWave = 0;
 		}
 		else if (m_CurrentWavePhase == 1)

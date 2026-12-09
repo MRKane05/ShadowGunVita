@@ -33,6 +33,11 @@ public class ProjectileGrenade : Projectile
 
 	private int m_Mode;
 
+	// The boss (MongoMain) that launched this grenade, if any. Its launchers sit inside its own hit
+	// zones, and the boss isn't an AgentHuman so the usual "ignore whoever fired it" check missed it:
+	// the grenades hit the boss's hit zones as they spawned and blew up inside it, unseen.
+	private Transform m_LauncherBody;
+
 	private bool m_Stuck;
 
 	private Renderer m_Blinker;
@@ -85,6 +90,20 @@ public class ProjectileGrenade : Projectile
 		// Fuse modes come from the player's grenade launcher and from rocket cluster bomblets.
 		bool playerFuse = inSettings.Weapon == E_WeaponType.GrenadeLauncher || inSettings.Weapon == E_WeaponType.RocketLauncher;
 		m_Mode = playerFuse ? inSettings.Mode : ModeTimed;
+		m_LauncherBody = null;
+		MongoMain boss = (inSettings.IgnoreTransform != null) ? inSettings.IgnoreTransform.GetComponentInParent<MongoMain>() : null;
+		if (boss != null)
+		{
+			m_LauncherBody = boss.transform;
+			Collider own = base.GetComponent<Collider>();
+			if (own != null)
+			{
+				foreach (Collider bodyCollider in boss.GetComponentsInChildren<Collider>(true))
+				{
+					Physics.IgnoreCollision(own, bodyCollider, true);
+				}
+			}
+		}
 		m_Stuck = false;
 		SetBlinkerColour(playerFuse);
 		m_PlayHitSound = m_PlayHitSoundCount;
@@ -130,6 +149,10 @@ public class ProjectileGrenade : Projectile
 	internal void OnCollisionEnter(Collision collision)
 	{
 		if (!IsInvoking("Explode") || ((bool)base.Agent && collision.transform.IsChildOf(base.Agent.Transform)))
+		{
+			return;
+		}
+		if (m_LauncherBody != null && collision.transform.IsChildOf(m_LauncherBody))
 		{
 			return;
 		}

@@ -177,6 +177,16 @@ public class MongoWeapons : MonoBehaviour
 		}
 	}
 
+	// Phase 3 (low health): two weapons at once
+	public void Phase3_StartFire()
+	{
+		if (!isFireing)
+		{
+			StartCoroutine(Phase3_Corutine());
+			isFireing = true;
+		}
+	}
+
 	public IEnumerator Phase1_StartFire_Corutine()
 	{
 		if (!isFireing)
@@ -209,18 +219,89 @@ public class MongoWeapons : MonoBehaviour
 		CancelInvoke();
 	}
 
+	// The attacks, ready to run (each plays its own start animation)
+	private IEnumerator Gun()
+	{
+		return FireFromGun(m_GunSettings.m_BurstCount, m_GunSettings.m_BulletsInBurst, m_GunSettings.m_FireRate, m_GunSettings.m_AfterBurstPause);
+	}
+
+	private IEnumerator Grenades()
+	{
+		return LaunchGrenades(m_GrenadesSettings.m_BurstCount, m_GrenadesSettings.m_FireRate, m_GrenadesSettings.m_AfterBurstPause, true);
+	}
+
+	private IEnumerator Rockets()
+	{
+		return FireRocket(m_RocketSettings.m_BurstCount, m_RocketSettings.m_BulletsInBurst, m_RocketSettings.m_FireRate, m_RocketSettings.m_AfterBurstPause);
+	}
+
+	// Two attacks at the same time; done when both are
+	private IEnumerator Together(IEnumerator a, IEnumerator b)
+	{
+		Coroutine first = StartCoroutine(a);
+		Coroutine second = StartCoroutine(b);
+		yield return first;
+		yield return second;
+	}
+
+	// Phase 1: grenades and the gun, in either order (it was always grenades first)
 	private IEnumerator Phase1_Corutine()
 	{
-		yield return StartCoroutine(LaunchGrenades(m_GrenadesSettings.m_BurstCount, m_GrenadesSettings.m_FireRate, m_GrenadesSettings.m_AfterBurstPause, true));
-		yield return new WaitForSeconds(3.5f);
-		yield return StartCoroutine(FireFromGun(m_GunSettings.m_BurstCount, m_GunSettings.m_BulletsInBurst, m_GunSettings.m_FireRate, m_GunSettings.m_AfterBurstPause));
+		if (Random.value < 0.5f)
+		{
+			yield return StartCoroutine(Grenades());
+			yield return new WaitForSeconds(2.5f);
+			yield return StartCoroutine(Gun());
+		}
+		else
+		{
+			yield return StartCoroutine(Gun());
+			yield return new WaitForSeconds(2f);
+			yield return StartCoroutine(Grenades());
+		}
 		isFireing = false;
 	}
 
+	// Phase 2: all three weapons, two per attack, in a random pairing (it was always gun then rockets)
 	private IEnumerator Phase2_Corutine()
 	{
-		yield return StartCoroutine(FireFromGun(m_GunSettings.m_BurstCount, m_GunSettings.m_BulletsInBurst, m_GunSettings.m_FireRate, m_GunSettings.m_AfterBurstPause));
-		yield return StartCoroutine(FireRocket(m_RocketSettings.m_BurstCount, m_RocketSettings.m_BulletsInBurst, m_RocketSettings.m_FireRate, m_RocketSettings.m_AfterBurstPause));
+		switch (Random.Range(0, 3))
+		{
+		case 0:
+			yield return StartCoroutine(Gun());
+			yield return StartCoroutine(Rockets());
+			break;
+		case 1:
+			yield return StartCoroutine(Grenades());
+			yield return new WaitForSeconds(1.5f);
+			yield return StartCoroutine(Rockets());
+			break;
+		default:
+			yield return StartCoroutine(Rockets());
+			yield return new WaitForSeconds(1f);
+			yield return StartCoroutine(Gun());
+			break;
+		}
+		isFireing = false;
+	}
+
+	// Phase 3: combined attacks, two weapons firing together
+	private IEnumerator Phase3_Corutine()
+	{
+		switch (Random.Range(0, 3))
+		{
+		case 0:
+			yield return StartCoroutine(Together(Gun(), Rockets()));
+			break;
+		case 1:
+			yield return StartCoroutine(Together(Grenades(), Gun()));
+			break;
+		default:
+			yield return StartCoroutine(Together(Grenades(), Rockets()));
+			yield return new WaitForSeconds(1f);
+			yield return StartCoroutine(Gun());
+			break;
+		}
 		isFireing = false;
 	}
 
