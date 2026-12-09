@@ -276,7 +276,7 @@ public class GuiHUD : MonoBehaviour
 
 	public bool IsWeaponChanging()
 	{
-		return m_WaitForEndOfWeaponChange != null && m_WaitForEndOfWeaponChange.IsActive();
+		return (m_WaitForEndOfWeaponChange != null && m_WaitForEndOfWeaponChange.IsActive()) || (Player.Instance != null && Player.Instance.IsSwitchingWeapon);
 	}
 
 	private bool IsPartHidden(E_HudWidget part)
@@ -539,7 +539,7 @@ public class GuiHUD : MonoBehaviour
 		if (!IsHidden && Initialised)
 		{
 			UpdateAmmoDisplay(m_GuiSelectedWeaponIndex);
-			if (m_WaitForEndOfWeaponChange != null && !m_WaitForEndOfWeaponChange.IsActive())
+			if (m_WaitForEndOfWeaponChange != null && !m_WaitForEndOfWeaponChange.IsActive() && (Player.Instance == null || !Player.Instance.IsSwitchingWeapon)) // also waits for a switch on the move
 			{
 				ClearWaitingOnWeaponChange();
 			}

@@ -1026,7 +1026,7 @@ public class FirstPersonView : MonoBehaviour
 
 		// Weapon switch: down while the switch plays, back up after (the model swaps while lowered)
 		AnimState state = (owner.AnimComponent != null) ? owner.AnimComponent.CurrentAnimState : null;
-		m_Switch = Mathf.MoveTowards(m_Switch, (state is AnimStateWeaponChange) ? 1f : 0f, 5f * dt);
+		m_Switch = Mathf.MoveTowards(m_Switch, (state is AnimStateWeaponChange || (Player.Instance != null && Player.Instance.IsSwitchingWeapon)) ? 1f : 0f, 5f * dt);
 		float switchDown = Mathf.SmoothStep(0f, 1f, m_Switch);
 
 		// The player's kick: tucks the gun down a little

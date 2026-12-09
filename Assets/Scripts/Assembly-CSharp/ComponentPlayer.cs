@@ -229,8 +229,159 @@ public class ComponentPlayer : MonoBehaviour
 		AgentActionRoll = null;
 	}
 
+	// ---- Switching weapons on the move (added) -------------------------------------------------
+	// Originally a switch was a full-body animation state that stopped the player dead. Out of cover
+	// it now plays the hide/draw animations additively on the upper body (as reloading does) while
+	// the player keeps moving. In cover the original switch is used.
+	public bool SwitchWhileMoving = true;
+
+	// On: the player is held to walking pace while switching
+	public bool SwitchWalkOnly = false;
+
+	private enum E_MovingSwitch
+	{
+		None = 0,
+		Hide = 1,
+		Show = 2
+	}
+
+	private E_MovingSwitch m_MovingSwitch;
+
+	private E_WeaponType m_MovingSwitchTo;
+
+	private float m_MovingSwitchTime;
+
+	private string m_MovingSwitchAnim;
+
+	private Animation m_Animation;
+
+	public bool IsSwitchingWeapon
+	{
+		get
+		{
+			return m_MovingSwitch != E_MovingSwitch.None;
+		}
+	}
+
+	// Called by the move and idle states when a switch arrives. False: use the original switch.
+	public bool TryStartMovingSwitch(E_WeaponType weapon)
+	{
+		if (!SwitchWhileMoving || IsSwitchingWeapon || Owner.IsInCover || Owner.WeaponComponent == null || Owner.WeaponComponent.GetCurrentWeapon() == null)
+		{
+			return false;
+		}
+		if (m_Animation == null)
+		{
+			m_Animation = GetComponent<Animation>();
+		}
+		string anim = Owner.AnimSet.GetWeaponAnim(E_WeaponAction.Disarm);
+		if (m_Animation == null || string.IsNullOrEmpty(anim) || m_Animation[anim] == null)
+		{
+			return false;
+		}
+		m_MovingSwitchTo = weapon;
+		PlayMovingSwitchAnim(anim, 0.2f);
+		m_MovingSwitchTime = Time.timeSinceLevelLoad + m_Animation[anim].length;
+		Owner.WeaponComponent.GetCurrentWeapon().SetBusy(m_Animation[anim].length + 0.1f);
+		m_MovingSwitch = E_MovingSwitch.Hide;
+		return true;
+	}
+
+	// Upper body bone the switch overlay is limited to (the legs keep the move animation)
+	public string SwitchUpperBodyBone = "pelvis/stomach";
+
+	// The hide/draw clips are played as an overlay on the upper body rather than additively (additive
+	// stacked the draw's arm swing on top of the run's, so the arm swung out wide). Limiting a clip to
+	// some bones is permanent in Unity, and the original full-body switch still uses these clips, so
+	// the overlay uses its own copy of each clip ("<name>_UpperBody").
+	private string UpperBodyCopy(string anim)
+	{
+		string copy = anim + "_UpperBody";
+		if (m_Animation[copy] == null)
+		{
+			m_Animation.AddClip(m_Animation[anim].clip, copy);
+			AnimationState state = m_Animation[copy];
+			Transform bone = base.transform.Find(SwitchUpperBodyBone);
+			if (bone != null)
+			{
+				state.AddMixingTransform(bone, true);
+			}
+			else
+			{
+				Debug.LogWarning("[Switch] upper body bone not found: " + SwitchUpperBodyBone);
+			}
+			state.layer = 2;
+			state.blendMode = AnimationBlendMode.Blend;
+			state.wrapMode = WrapMode.ClampForever; // holds its last pose until faded out
+		}
+		return copy;
+	}
+
+	private void PlayMovingSwitchAnim(string anim, float fade)
+	{
+		string copy = UpperBodyCopy(anim);
+		if (!string.IsNullOrEmpty(m_MovingSwitchAnim) && m_MovingSwitchAnim != copy && m_Animation[m_MovingSwitchAnim] != null)
+		{
+			m_Animation.Blend(m_MovingSwitchAnim, 0f, fade);
+		}
+		m_MovingSwitchAnim = copy;
+		AnimationState state = m_Animation[copy];
+		state.time = 0f;
+		state.enabled = true;
+		m_Animation.Blend(copy, 1f, fade);
+	}
+
+	private void UpdateMovingSwitch()
+	{
+		if (m_MovingSwitch == E_MovingSwitch.None)
+		{
+			return;
+		}
+		if (!Owner.IsAlive)
+		{
+			StopMovingSwitch();
+			return;
+		}
+		if (m_MovingSwitchTime > Time.timeSinceLevelLoad)
+		{
+			return;
+		}
+		if (m_MovingSwitch == E_MovingSwitch.Hide)
+		{
+			Owner.WeaponComponent.SwitchWeapons(m_MovingSwitchTo);
+			string anim = Owner.AnimSet.GetWeaponAnim(E_WeaponAction.Arm);
+			if (string.IsNullOrEmpty(anim) || m_Animation[anim] == null)
+			{
+				StopMovingSwitch();
+				return;
+			}
+			PlayMovingSwitchAnim(anim, 0.1f);
+			m_MovingSwitchTime = Time.timeSinceLevelLoad + m_Animation[anim].length - 0.1f;
+			if (Owner.WeaponComponent.GetCurrentWeapon() != null)
+			{
+				Owner.WeaponComponent.GetCurrentWeapon().SetBusy(m_Animation[anim].length);
+			}
+			m_MovingSwitch = E_MovingSwitch.Show;
+		}
+		else
+		{
+			StopMovingSwitch();
+		}
+	}
+
+	private void StopMovingSwitch()
+	{
+		if (!string.IsNullOrEmpty(m_MovingSwitchAnim) && m_Animation != null && m_Animation[m_MovingSwitchAnim] != null)
+		{
+			m_Animation.Blend(m_MovingSwitchAnim, 0f, 0.2f); // eases back into the move animation's arms
+		}
+		m_MovingSwitchAnim = null;
+		m_MovingSwitch = E_MovingSwitch.None;
+	}
+
 	private void Update()
 	{
+		UpdateMovingSwitch();
 		GameTrophies.NoteCameraMode(GuiOptions.cameraMode); // for the FPS Pure trophies
 		// Skin test: F8 in the editor, or Select on the Vita, cycles the player skins and saves the
 		// choice for later levels. Select is otherwise unused in game. Vita builds can't be debug
@@ -1037,7 +1188,7 @@ public class ComponentPlayer : MonoBehaviour
 
 	public bool CanChangeWeapon()
 	{
-		if (Owner.BlackBoard.Stop || Owner.BlackBoard.ComlinkOn || Owner.BlackBoard.BusyAction)
+		if (Owner.BlackBoard.Stop || Owner.BlackBoard.ComlinkOn || Owner.BlackBoard.BusyAction || IsSwitchingWeapon)
 		{
 			return false;
 		}

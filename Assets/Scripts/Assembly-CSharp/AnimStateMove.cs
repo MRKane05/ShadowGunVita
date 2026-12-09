@@ -73,6 +73,10 @@ public class AnimStateMove : AnimState
 			else
 			{
 				MaxSpeed = Mathf.Max(Owner.BlackBoard.BaseSetup.MaxWalkSpeed, Owner.BlackBoard.BaseSetup.MaxRunSpeed * Owner.BlackBoard.Desires.MoveSpeedModifier);
+				if (Owner.IsPlayer && Player.Instance != null && Player.Instance.SwitchWalkOnly && Player.Instance.IsSwitchingWeapon)
+				{
+					MaxSpeed = Owner.BlackBoard.BaseSetup.MaxWalkSpeed; // held to a walk while switching
+				}
 			}
 			float t = Owner.BlackBoard.BaseSetup.SpeedSmooth * Time.deltaTime;
 			Owner.BlackBoard.Speed = Mathf.Lerp(Owner.BlackBoard.Speed, MaxSpeed, t);
@@ -135,6 +139,11 @@ public class AnimStateMove : AnimState
 			Animation[weaponAnim2].blendMode = AnimationBlendMode.Additive;
 			Blend(weaponAnim2, 0.1f);
 			action.SetSuccess();
+			return true;
+		}
+		if (action is AgentActionWeaponChange && Owner.IsPlayer && Player.Instance != null && Player.Instance.TryStartMovingSwitch((action as AgentActionWeaponChange).NewWeapon))
+		{
+			action.SetSuccess(); // switching on the move (ComponentPlayer); no need to stop
 			return true;
 		}
 		return false;

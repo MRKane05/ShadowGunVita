@@ -122,6 +122,11 @@ public class AnimStateIdle : AnimState
 			ReloadAction = action as AgentActionReload;
 			return true;
 		}
+		if (action is AgentActionWeaponChange && Owner.IsPlayer && Player.Instance != null && Player.Instance.TryStartMovingSwitch((action as AgentActionWeaponChange).NewWeapon))
+		{
+			action.SetSuccess(); // switching on the move (ComponentPlayer); no need to stop
+			return true;
+		}
 		if (action is AgentActionRotate)
 		{
 			RotateAction = action as AgentActionRotate;
