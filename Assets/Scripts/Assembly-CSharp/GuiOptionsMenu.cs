@@ -109,6 +109,11 @@ public class GuiOptionsMenu : MonoBehaviour
 
 	private static string s_CameraModeEnumName = "CameraMode_Enum";
 
+	// Bloom (Off / Low / Medium / High / Ultra), on the Sounds page below the camera view
+	private GUIBase_Enum m_BloomEnum;
+
+	private static string s_BloomEnumName = "Bloom_Enum";
+
 	private GUIBase_Switch m_SwitchFirstPerson;
 
 	private static string s_SwitchFirstPersonName = "FirstPerson_Switch";
@@ -225,6 +230,11 @@ public class GuiOptionsMenu : MonoBehaviour
 			m_CameraModeEnum = GuiBaseUtils.PrepareEnum(m_LayoutOptSounds, s_CameraModeEnumName, OnCameraModeChanged);
 			m_CameraModeEnum.SetValue(GuiOptions.cameraMode);
 		}
+		if (m_LayoutOptSounds.GetWidget(s_BloomEnumName, false) != null)
+		{
+			m_BloomEnum = GuiBaseUtils.PrepareEnum(m_LayoutOptSounds, s_BloomEnumName, OnBloomChanged);
+			m_BloomEnum.SetValue(GuiOptions.bloomLevel);
+		}
 		else if (m_LayoutOptSounds.GetWidget(s_SwitchFirstPersonName, false) != null)
 		{
 			m_SwitchFirstPerson = GuiBaseUtils.RegisterSwitchDelegate(m_LayoutOptSounds, s_SwitchFirstPersonName, OnFirstPersonChange);
@@ -293,6 +303,11 @@ public class GuiOptionsMenu : MonoBehaviour
 			MenuItems[1].Add(GuiBaseUtils.GetButton(m_LayoutOptSounds, "CAM_enum_left"));
 			MenuItems[1].Add(GuiBaseUtils.GetButton(m_LayoutOptSounds, "CAM_enum_right"));
 		}
+		if (m_BloomEnum != null)
+		{
+			MenuItems[1].Add(GuiBaseUtils.GetButton(m_LayoutOptSounds, "BLOOM_enum_left"));
+			MenuItems[1].Add(GuiBaseUtils.GetButton(m_LayoutOptSounds, "BLOOM_enum_right"));
+		}
 		if (m_SwitchFirstPerson != null)
 		{
 			MenuItems[1].Add(m_SwitchFirstPerson.m_Buttons[0]);
@@ -320,6 +335,10 @@ public class GuiOptionsMenu : MonoBehaviour
 		if (m_CameraModeEnum != null)
 		{
 			m_CameraModeEnum.SetValue(GuiOptions.cameraMode);
+		}
+		if (m_BloomEnum != null)
+		{
+			m_BloomEnum.SetValue(GuiOptions.bloomLevel);
 		}
 		if (m_SwitchFirstPerson != null)
 		{
@@ -549,6 +568,12 @@ public class GuiOptionsMenu : MonoBehaviour
 	private void OnCameraModeChanged(int val)
 	{
 		GuiOptions.cameraMode = Mathf.Clamp(val, GuiOptions.CameraThirdPerson, GuiOptions.CameraFirstPerson);
+		GuiOptions.Save();
+	}
+
+	private void OnBloomChanged(int val)
+	{
+		GuiOptions.bloomLevel = Mathf.Clamp(val, 0, 4);
 		GuiOptions.Save();
 	}
 

@@ -83,6 +83,9 @@ public class GuiOptions
 
 	public static int cameraMode = CameraThirdPerson;
 
+	// Bloom: 0 Off, 1 Low, 2 Medium, 3 High, 4 Ultra (see FasterMobileBloom.ApplyLevel)
+	public static int bloomLevel = 0;
+
 	public static bool firstPerson
 	{
 		get
@@ -191,6 +194,7 @@ public class GuiOptions
 		frameRateCap = FrameRate30;
 		ApplyFrameRate();
 		cameraMode = CameraThirdPerson;
+		bloomLevel = 0;
 		m_ControlScheme = DefaultScheme;
 		m_XperiaPad = DefaultXperiPad;
 		SetLanguage(DefaultLanguage);
@@ -234,6 +238,7 @@ public class GuiOptions
 		PlayerPrefs.SetInt("OptionsPlayerSkin", playerSkin);
 		PlayerPrefs.SetInt("OptionsFrameRateCap", frameRateCap);
 		PlayerPrefs.SetInt("OptionsCameraMode", cameraMode);
+		PlayerPrefs.SetInt("OptionsBloom", bloomLevel);
 		PlayerPrefs.SetInt("OptionsControlScheme", (int)m_ControlScheme);
 		PlayerPrefs.SetInt("OptionsLanguage", (int)m_Language);
 		PlayerPrefs.SetInt("OptionsXperiaViewPad", (int)m_XperiaPad);
@@ -267,6 +272,7 @@ public class GuiOptions
 		// (an older save only has the first-person on/off switch: on becomes hybrid)
 		int oldFirstPerson = (PlayerPrefs.GetInt("OptionsFirstPerson", 0) != 0) ? CameraHybrid : CameraThirdPerson;
 		cameraMode = Mathf.Clamp(PlayerPrefs.GetInt("OptionsCameraMode", oldFirstPerson), CameraThirdPerson, CameraFirstPerson);
+		bloomLevel = Mathf.Clamp(PlayerPrefs.GetInt("OptionsBloom", 0), 0, 4);
 		m_ControlScheme = (E_ControlScheme)PlayerPrefs.GetInt("OptionsControlScheme", (int)DefaultScheme);
 		SetLanguage((E_Language)PlayerPrefs.GetInt("OptionsLanguage", (int)DefaultLanguage));
 		m_XperiaPad = (E_XperiPad)PlayerPrefs.GetInt("OptionsXperiaViewPad", (int)DefaultXperiPad);

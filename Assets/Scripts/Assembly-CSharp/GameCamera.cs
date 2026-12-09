@@ -91,7 +91,49 @@ public class GameCamera : MonoBehaviour
 
 		SetupPlayerCamera();
 		FirstPerson = base.gameObject.AddComponent<FirstPersonView>();
+		SetupBloom();
 
+	}
+
+	// Bloom (added): put on the rendering camera from code in every level, set by the Bloom option
+	private FasterMobileBloom m_Bloom;
+
+	private int m_BloomLevel = -1;
+
+	private void SetupBloom()
+	{
+		// Bloom placed on this object by hand (an image effect needs to sit on the camera that renders,
+		// and its RequireComponent added a second camera here, drawing the scene twice): switch it off
+		if (Camera != null && base.gameObject != Camera.gameObject)
+		{
+			FasterMobileBloom stray = GetComponent<FasterMobileBloom>();
+			if (stray != null)
+			{
+				stray.enabled = false;
+				Camera extra = GetComponent<Camera>();
+				if (extra != null)
+				{
+					extra.enabled = false;
+				}
+			}
+			MobileBloomSettingsHandler handler = GetComponent<MobileBloomSettingsHandler>();
+			if (handler != null)
+			{
+				handler.enabled = false;
+			}
+		}
+		m_Bloom = FasterMobileBloom.AttachTo(Camera);
+		m_BloomLevel = -1;
+		UpdateBloom();
+	}
+
+	private void UpdateBloom()
+	{
+		if (m_Bloom != null && GuiOptions.bloomLevel != m_BloomLevel)
+		{
+			m_BloomLevel = GuiOptions.bloomLevel;
+			m_Bloom.ApplyLevel(m_BloomLevel);
+		}
 	}
 
 	void SetupPlayerCamera()
@@ -149,6 +191,7 @@ public class GameCamera : MonoBehaviour
 
 	private void Update()
 	{
+		UpdateBloom(); // follows the option, also when changed from the pause menu
 		if (Camera.fieldOfView < DesiredFov)
 		{
 			Camera.fieldOfView = Mathf.Min(DesiredFov, Camera.fieldOfView + ChangeFOVSpeed * Time.deltaTime);

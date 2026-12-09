@@ -68,6 +68,57 @@ public class MongoWeapons : MonoBehaviour
 
 	public float m_FireRocketsWaitTime = 2f;
 
+	// ---- Breakers (added) ------------------------------------------------------------------------
+	// Glowing targets on the boss (BossBreaker). Each attack lights a random set; shooting them all
+	// out during the start-up (before he fires) staggers him and opens his heart for a short window,
+	// and once he's firing it cancels the attack. The set is switched off when the attack ends.
+	public bool m_UseBreakers = true;
+
+	// How many breakers light per attack, by boss phase (1, 2, 3)
+	public int[] m_BreakersPerPhase = new int[] { 2, 3, 4 };
+
+	// Extra start-up time added to an attack while breakers are lit, to give the player a fair shot
+	public float m_BreakerWarmupExtra = 1f;
+
+	// The heart window earned by clearing the breakers before he fires, as a share of the usual one
+	// (the full damage animation)
+	[Range(0.1f, 1f)]
+	public float m_BreakerHeartWindowScale = 0.5f;
+
+	private class BreakerAttack
+	{
+		public BossBreaker.E_Weapon Weapon;
+
+		public System.Collections.Generic.List<BossBreaker> Lit = new System.Collections.Generic.List<BossBreaker>();
+
+		public bool Firing;
+
+		public bool Cancelled;
+
+		public bool AllBroken
+		{
+			get
+			{
+				if (Lit.Count == 0)
+				{
+					return false;
+				}
+				foreach (BossBreaker breaker in Lit)
+				{
+					if (!breaker.IsBroken)
+					{
+						return false;
+					}
+				}
+				return true;
+			}
+		}
+	}
+
+	private BossBreaker[] m_Breakers = new BossBreaker[0];
+
+	private readonly System.Collections.Generic.List<BreakerAttack> m_Attacks = new System.Collections.Generic.List<BreakerAttack>();
+
 	private bool isFireing { get; set; }
 
 	private void Reset()
@@ -122,6 +173,145 @@ public class MongoWeapons : MonoBehaviour
 	private void Awake()
 	{
 		m_MongoMain = GetComponent<MongoMain>();
+		m_Breakers = GetComponentsInChildren<BossBreaker>(true);
+		foreach (BossBreaker breaker in m_Breakers)
+		{
+			breaker.m_Owner = this;
+			breaker.SwitchOff();
+		}
+	}
+
+	private BreakerAttack BeginAttack(BossBreaker.E_Weapon weapon)
+	{
+		BreakerAttack attack = new BreakerAttack();
+		attack.Weapon = weapon;
+		m_Attacks.Add(attack);
+		if (!m_UseBreakers || m_Breakers.Length == 0 || m_BreakersPerPhase == null || m_BreakersPerPhase.Length == 0)
+		{
+			return attack;
+		}
+		int phase = Mathf.Clamp(m_MongoMain.BossPhase, 1, m_BreakersPerPhase.Length);
+		int count = m_BreakersPerPhase[phase - 1];
+		// The pool: this attack's breakers plus the general ones, not already lit by another attack
+		System.Collections.Generic.List<BossBreaker> pool = new System.Collections.Generic.List<BossBreaker>();
+		foreach (BossBreaker breaker in m_Breakers)
+		{
+			if (breaker != null && !breaker.IsLit && (breaker.m_Weapon == BossBreaker.E_Weapon.Any || breaker.m_Weapon == weapon))
+			{
+				pool.Add(breaker);
+			}
+		}
+		for (int i = 0; i < count && pool.Count > 0; i++)
+		{
+			int pick = Random.Range(0, pool.Count);
+			BossBreaker chosen = pool[pick];
+			pool.RemoveAt(pick);
+			chosen.LightUp();
+			attack.Lit.Add(chosen);
+		}
+		return attack;
+	}
+
+	private void EndAttack(BreakerAttack attack)
+	{
+		foreach (BossBreaker breaker in attack.Lit)
+		{
+			if (breaker != null)
+			{
+				breaker.SwitchOff();
+			}
+		}
+		attack.Lit.Clear();
+		m_Attacks.Remove(attack);
+	}
+
+	private void EndAllAttacks()
+	{
+		foreach (BossBreaker breaker in m_Breakers)
+		{
+			if (breaker != null)
+			{
+				breaker.SwitchOff();
+			}
+		}
+		m_Attacks.Clear();
+	}
+
+	// From BossBreaker: one of the lit breakers was shot out
+	public void OnBreakerBroken(BossBreaker breaker)
+	{
+		BreakerAttack attack = null;
+		foreach (BreakerAttack a in m_Attacks)
+		{
+			if (a.Lit.Contains(breaker))
+			{
+				attack = a;
+				break;
+			}
+		}
+		if (attack == null || attack.Cancelled || !attack.AllBroken)
+		{
+			return;
+		}
+		if (!attack.Firing)
+		{
+			// Cleared before he fired: every attack stops and he staggers, heart open
+			foreach (BreakerAttack a in m_Attacks)
+			{
+				a.Cancelled = true;
+			}
+			m_MongoMain.BreakerStagger(m_BreakerHeartWindowScale);
+		}
+		else
+		{
+			attack.Cancelled = true;
+			m_MongoMain.BreakerCancelled();
+		}
+	}
+
+	// A live breaker for the player's auto-aim: the one nearest the centre of the view
+	public bool TryGetAimBreaker(out Vector3 position)
+	{
+		position = Vector3.zero;
+		Camera view = Camera.main;
+		float best = float.MaxValue;
+		bool found = false;
+		foreach (BossBreaker breaker in m_Breakers)
+		{
+			if (breaker == null || !breaker.IsLive)
+			{
+				continue;
+			}
+			Vector3 at = breaker.transform.position;
+			float score = (view != null) ? Vector3.Angle(view.transform.forward, at - view.transform.position) : 0f;
+			if (score < best)
+			{
+				best = score;
+				position = at;
+				found = true;
+			}
+		}
+		return found;
+	}
+
+	// The start-up before an attack fires (longer while breakers are lit); ends early if cancelled
+	private IEnumerator Warmup(BreakerAttack attack, float time)
+	{
+		float end = Time.time + time + ((attack.Lit.Count > 0) ? m_BreakerWarmupExtra : 0f);
+		while (Time.time < end && !attack.Cancelled)
+		{
+			yield return null;
+		}
+		attack.Firing = true;
+	}
+
+	// A new attack waits out a stagger first
+	private IEnumerator WaitForStagger()
+	{
+		while (m_MongoMain.IsStaggered)
+		{
+			yield return null;
+		}
 	}
 
 	private void Start()
@@ -217,6 +407,7 @@ public class MongoWeapons : MonoBehaviour
 		isFireing = false;
 		StopAllCoroutines();
 		CancelInvoke();
+		EndAllAttacks();
 	}
 
 	// The attacks, ready to run (each plays its own start animation)
@@ -307,35 +498,47 @@ public class MongoWeapons : MonoBehaviour
 
 	private IEnumerator FireFromGun(int inBurstCount, int inProjectilesInBurst, float inPerProjectileWaitTime, float inPerBurstWaitTime)
 	{
+		yield return StartCoroutine(WaitForStagger());
+		BreakerAttack attack = BeginAttack(BossBreaker.E_Weapon.Gun);
 		m_MongoMain.GunFireStart();
-		yield return new WaitForSeconds(m_FireGunWaitTime);
-		for (int i = 0; i < inBurstCount; i++)
+		yield return StartCoroutine(Warmup(attack, m_FireGunWaitTime));
+		for (int i = 0; i < inBurstCount && !attack.Cancelled; i++)
 		{
 			if (i != 0)
 			{
 				yield return new WaitForSeconds(inPerBurstWaitTime);
 			}
-			for (int projCnt = 0; projCnt < inProjectilesInBurst; projCnt++)
+			for (int projCnt = 0; projCnt < inProjectilesInBurst && !attack.Cancelled; projCnt++)
 			{
 				yield return new WaitForSeconds(inPerProjectileWaitTime);
-				GunFire();
+				if (!attack.Cancelled)
+				{
+					GunFire();
+				}
 			}
 		}
+		EndAttack(attack);
 	}
 
 	private IEnumerator FireRocket(int inBurstCount, int inProjectilesInBurst, float inPerProjectileWaitTime, float inPerBurstWaitTime)
 	{
+		yield return StartCoroutine(WaitForStagger());
+		BreakerAttack attack = BeginAttack(BossBreaker.E_Weapon.Rockets);
 		m_MongoMain.RocketLaunchStart();
-		yield return new WaitForSeconds(m_FireRocketsWaitTime);
-		for (int i = 0; i < inBurstCount; i++)
+		yield return StartCoroutine(Warmup(attack, m_FireRocketsWaitTime));
+		for (int i = 0; i < inBurstCount && !attack.Cancelled; i++)
 		{
 			if (i != 0)
 			{
 				yield return new WaitForSeconds(inPerBurstWaitTime);
 			}
-			for (int projCnt = 0; projCnt < inProjectilesInBurst; projCnt++)
+			for (int projCnt = 0; projCnt < inProjectilesInBurst && !attack.Cancelled; projCnt++)
 			{
 				yield return new WaitForSeconds(inPerProjectileWaitTime);
+				if (attack.Cancelled)
+				{
+					break;
+				}
 				if (projCnt % 2 == 0)
 				{
 					m_RocketL.Fire();
@@ -346,13 +549,16 @@ public class MongoWeapons : MonoBehaviour
 				}
 			}
 		}
+		EndAttack(attack);
 	}
 
 	private IEnumerator LaunchGrenades(int inBurstCount, float inPerProjectileWaitTime, float inPerBurstWaitTime, bool inPingPong)
 	{
+		yield return StartCoroutine(WaitForStagger());
+		BreakerAttack attack = BeginAttack(BossBreaker.E_Weapon.Grenades);
 		m_MongoMain.GrenadeLaunchStart();
-		yield return new WaitForSeconds(m_FireGrenadesWaitTime);
-		for (int i = 0; i < inBurstCount; i++)
+		yield return StartCoroutine(Warmup(attack, m_FireGrenadesWaitTime));
+		for (int i = 0; i < inBurstCount && !attack.Cancelled; i++)
 		{
 			if (i != 0)
 			{
@@ -360,25 +566,50 @@ public class MongoWeapons : MonoBehaviour
 			}
 			if (inPingPong && i % 2 == 1)
 			{
-				m_GrenadeRightOut.Fire();
+				if (!attack.Cancelled)
+				{
+					m_GrenadeRightOut.Fire();
+				}
 				yield return new WaitForSeconds(inPerProjectileWaitTime);
-				m_GrenadeRightIn.Fire();
+				if (!attack.Cancelled)
+				{
+					m_GrenadeRightIn.Fire();
+				}
 				yield return new WaitForSeconds(inPerProjectileWaitTime);
-				m_GrenadeLeftIn.Fire();
+				if (!attack.Cancelled)
+				{
+					m_GrenadeLeftIn.Fire();
+				}
 				yield return new WaitForSeconds(inPerProjectileWaitTime);
-				m_GrenadeLeftOut.Fire();
+				if (!attack.Cancelled)
+				{
+					m_GrenadeLeftOut.Fire();
+				}
 			}
 			else
 			{
-				m_GrenadeLeftOut.Fire();
+				if (!attack.Cancelled)
+				{
+					m_GrenadeLeftOut.Fire();
+				}
 				yield return new WaitForSeconds(inPerProjectileWaitTime);
-				m_GrenadeLeftIn.Fire();
+				if (!attack.Cancelled)
+				{
+					m_GrenadeLeftIn.Fire();
+				}
 				yield return new WaitForSeconds(inPerProjectileWaitTime);
-				m_GrenadeRightIn.Fire();
+				if (!attack.Cancelled)
+				{
+					m_GrenadeRightIn.Fire();
+				}
 				yield return new WaitForSeconds(inPerProjectileWaitTime);
-				m_GrenadeRightOut.Fire();
+				if (!attack.Cancelled)
+				{
+					m_GrenadeRightOut.Fire();
+				}
 			}
 		}
+		EndAttack(attack);
 	}
 
 	internal void GunFire()

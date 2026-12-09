@@ -304,6 +304,25 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 
 	private int m_ResumeStage;
 
+	// Breakers (MongoWeapons): staggered with the heart open after the breakers were cleared early
+	private bool m_Staggered;
+
+	public bool IsStaggered
+	{
+		get
+		{
+			return m_Staggered;
+		}
+	}
+
+	public int BossPhase
+	{
+		get
+		{
+			return m_CurrentBossFightPhase;
+		}
+	}
+
 	private bool m_Invulnerable;
 
 	private float m_LastInvulnerableHitSound;
@@ -493,6 +512,7 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 		m_CurrentWavePhase = 0;
 		m_HitPoints = m_DefaultHitPoints;
 		m_Invulnerable = false;
+		m_Staggered = false;
 		m_PendingWaveHitPoints = m_WaveA.isUsed ? m_2ndPhaseHitPoints : (m_WaveB.isUsed ? m_3rdPhaseHitPoints : -1f);
 		ResetBossWaveZones();
 		m_ResumeStage = SavedStage();
@@ -539,6 +559,7 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 		m_WeaponComp.enabled = false;
 		m_HitPoints = 0f;
 		m_Invulnerable = false;
+		m_Staggered = false;
 		m_TrackedWaveEnemies.Clear();
 		m_TrackedZones.Clear();
 		StopAllCoroutines();
@@ -613,7 +634,51 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 		{
 			return m_DZHearth.position;
 		}
+		Vector3 breaker;
+		if (m_WeaponComp != null && m_WeaponComp.TryGetAimBreaker(out breaker))
+		{
+			return breaker; // a live breaker, the one nearest the centre of the view
+		}
 		return m_DZHowling.position;
+	}
+
+	// The breakers were cleared after he'd started firing: the attack just stops
+	public void BreakerCancelled()
+	{
+		if (!IsAlive || m_Staggered || isPlayingDamageAnim)
+		{
+			return;
+		}
+		m_Animations.CrossFadeQueued(m_AnimInfo.Idle.name, 0.3f, QueueMode.PlayNow).AddMixingTransform(m_AnimMixinRoot);
+	}
+
+	// The breakers were cleared before he fired: he staggers with the heart open, for a share of the
+	// usual window (the damage animation is cut short, then he recovers)
+	public void BreakerStagger(float windowScale)
+	{
+		if (!IsAlive || m_Staggered)
+		{
+			return;
+		}
+		StartCoroutine(BreakerHeartWindow(windowScale));
+	}
+
+	private IEnumerator BreakerHeartWindow(float windowScale)
+	{
+		m_Staggered = true;
+		m_DamageAnimStartTime = Time.timeSinceLevelLoad;
+		if (m_Speeches.DamageSpeech != null)
+		{
+			m_Audio.PlayOneShot(m_Speeches.DamageSpeech);
+		}
+		string damage = m_AnimInfo.Damage.name;
+		m_Animations.CrossFadeQueued(damage, 0.3f, QueueMode.PlayNow).AddMixingTransform(m_AnimMixinRoot);
+		yield return new WaitForSeconds(Mathf.Max(0.5f, m_Animations[damage].length * Mathf.Clamp01(windowScale)));
+		if (IsAlive)
+		{
+			m_Animations.CrossFadeQueued(m_AnimInfo.Idle.name, 0.3f, QueueMode.PlayNow).AddMixingTransform(m_AnimMixinRoot);
+		}
+		m_Staggered = false;
 	}
 
 	public void GunFireStart()
@@ -797,6 +862,10 @@ public class MongoMain : Agent, IGameZoneControledObject, IBossHealth, IHitZoneO
 
 	private IEnumerator SpawnReinforcementPhase(bool inReinforcement)
 	{
+		while (m_Staggered)
+		{
+			yield return new WaitForSeconds(0.1f); // let a breaker stagger (heart window) play out first
+		}
 		yield return StartCoroutine(PlayHowling());
 		if (inReinforcement && !usesBossWaves)
 		{
