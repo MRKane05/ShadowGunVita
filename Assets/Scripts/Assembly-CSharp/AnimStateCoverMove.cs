@@ -162,11 +162,41 @@ public class AnimStateCoverMove : AnimState
 		offset = Vector3.Lerp(offset, Vector3.zero, Mathf.Clamp01(8f * Time.deltaTime));
 		if (remaining <= num)
 		{
-			Transform.position = onLine + direction * Mathf.Max(0f, remaining) + offset;
+			Transform.position = OnFloor(onLine + direction * Mathf.Max(0f, remaining) + offset);
 			return false;
 		}
-		Transform.position = onLine + direction * num + offset;
+		Transform.position = OnFloor(onLine + direction * num + offset);
 		return true;
+	}
+
+	// Keeps the feet on the floor while shuffling. The shuffle sets the position directly, keeping the
+	// current height, so nothing pulled the player down, and AnimComponent's up/down nudge each frame
+	// (up 0.1 m, then down 0.1 m) came back short behind some props: the down move caught on the prop
+	// the capsule was pressed against. Logged in level 08: up to 9 cm gained per frame, nearly a metre
+	// of "climbing" in a second, gone as soon as the player left cover (normal movement has gravity).
+	// A ray straight down from the player's centre finds the floor (any solid layer: level floors are
+	// on Default, not MoveCollision); the feet go back to the controller's resting height above it.
+	// It follows the floor down, and up small steps and slopes only, so it can't lift onto a prop.
+	private const float FloorProbeAbove = 0.6f;
+
+	private const float FloorMaxRise = 0.35f;
+
+	// Everything except layers that aren't floor: Ignore Raycast, Water, UI, HUD, Enemy, Decals,
+	// Flayer, InteractionObject, CameraBg, Projectile
+	private static readonly int FloorMask = ~((1 << 2) | (1 << 4) | (1 << 5) | (1 << 8) | (1 << 10) | (1 << 14) | (1 << 15) | (1 << 16) | (1 << 17) | (1 << 18));
+
+	private Vector3 OnFloor(Vector3 position)
+	{
+		RaycastHit hit;
+		if (Physics.Raycast(position + Vector3.up * FloorProbeAbove, Vector3.down, out hit, FloorProbeAbove + 2f, FloorMask, QueryTriggerInteraction.Ignore))
+		{
+			float rest = hit.point.y + ((Owner.CharacterController != null) ? Owner.CharacterController.skinWidth : 0f);
+			if (rest - position.y < FloorMaxRise)
+			{
+				position.y = rest;
+			}
+		}
+		return position;
 	}
 
 	private void PlayMoveAnim(E_MotionType motion)

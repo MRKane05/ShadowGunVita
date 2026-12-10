@@ -725,6 +725,7 @@ public class ComponentPlayer : MonoBehaviour
 		AgentActionPlayAnim action = AgentActionFactory.Create(AgentActionFactory.E_Type.PlayAnim) as AgentActionPlayAnim;
 		action.AnimName = KickAnim;
 		action.IgnoreInterrupts = true;
+		action.KeepGrounded = true; // rides lifts during the kick
 		Owner.BlackBoard.ActionAdd(action);
 		// Hold the player in place for the kick (movement input would otherwise cut the animation)
 		if (!Owner.BlackBoard.Stop)

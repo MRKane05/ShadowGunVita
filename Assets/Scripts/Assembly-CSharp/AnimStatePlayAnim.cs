@@ -67,6 +67,11 @@ public class AnimStatePlayAnim : AnimState
 			Quaternion rotation = Quaternion.Lerp(StartRotation, FinalRotation, t);
 			Owner.Transform.rotation = rotation;
 		}
+		AgentActionPlayAnim keep = Action as AgentActionPlayAnim;
+		if (keep != null && keep.KeepGrounded && !Owner.IsInCover)
+		{
+			Move(Vector3.zero, false); // stays on a moving lift, like the idle state
+		}
 		if (EndOfStateTime <= Time.timeSinceLevelLoad)
 		{
 			Release();

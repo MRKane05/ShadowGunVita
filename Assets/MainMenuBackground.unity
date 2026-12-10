@@ -89591,7 +89591,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Version 0.087
+  m_Text: Version 0.092
 --- !u!222 &318932337
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -98848,7 +98848,6 @@ MonoBehaviour:
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Width: 84.000046
   m_Height: 73.000946
-
 --- !u!1 &1659281418
 GameObject:
   m_ObjectHideFlags: 0
@@ -98884,7 +98883,7 @@ Transform:
   - {fileID: 1659281468}
   - {fileID: 1659281473}
   m_Father: {fileID: 1770}
-  m_RootOrder: 9
+  m_RootOrder: 10
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1659281420
 MonoBehaviour:
@@ -99484,8 +99483,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_TextID: 0
-  m_Text: 'OFF'
-  m_TextDyn: 'OFF'
+  m_Text: OFF
+  m_TextDyn: OFF
   m_Font: {fileID: 3998}
   m_AnchorPoint: 4
   m_Alignment: 0
@@ -99555,8 +99554,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_TextID: 0
-  m_Text: 'MEDIUM'
-  m_TextDyn: 'MEDIUM'
+  m_Text: MEDIUM
+  m_TextDyn: MEDIUM
   m_Font: {fileID: 3998}
   m_AnchorPoint: 4
   m_Alignment: 0
@@ -99626,8 +99625,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_TextID: 0
-  m_Text: 'LOW'
-  m_TextDyn: 'LOW'
+  m_Text: LOW
+  m_TextDyn: LOW
   m_Font: {fileID: 3998}
   m_AnchorPoint: 4
   m_Alignment: 0
@@ -99683,7 +99682,7 @@ Transform:
   m_LocalScale: {x: 0.6083333, y: 0.6083333, z: 0.5}
   m_Children: []
   m_Father: {fileID: 1770}
-  m_RootOrder: 8
+  m_RootOrder: 11
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1659281464
 MonoBehaviour:
@@ -99697,8 +99696,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_TextID: 0
-  m_Text: 'BLOOM'
-  m_TextDyn: 'BLOOM'
+  m_Text: BLOOM
+  m_TextDyn: BLOOM
   m_Font: {fileID: 3998}
   m_AnchorPoint: 3
   m_Alignment: 0
@@ -99754,7 +99753,7 @@ Transform:
   m_LocalScale: {x: 0.55575055, y: 0.55575055, z: 1}
   m_Children: []
   m_Father: {fileID: 1659281419}
-  m_RootOrder: 3
+  m_RootOrder: 5
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1659281469
 MonoBehaviour:
@@ -99768,8 +99767,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_TextID: 0
-  m_Text: 'HIGH'
-  m_TextDyn: 'HIGH'
+  m_Text: HIGH
+  m_TextDyn: HIGH
   m_Font: {fileID: 3998}
   m_AnchorPoint: 4
   m_Alignment: 0
@@ -99825,7 +99824,7 @@ Transform:
   m_LocalScale: {x: 0.55575055, y: 0.55575055, z: 1}
   m_Children: []
   m_Father: {fileID: 1659281419}
-  m_RootOrder: 3
+  m_RootOrder: 6
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1659281474
 MonoBehaviour:
@@ -99839,8 +99838,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_TextID: 0
-  m_Text: 'ULTRA'
-  m_TextDyn: 'ULTRA'
+  m_Text: ULTRA
+  m_TextDyn: ULTRA
   m_Font: {fileID: 3998}
   m_AnchorPoint: 4
   m_Alignment: 0

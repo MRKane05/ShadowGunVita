@@ -87,6 +87,8 @@ public class PlayerSpiderMine : MonoBehaviour
 
 	private bool m_Noticed;
 
+	private Quaternion m_Facing = Quaternion.identity;
+
 	// Fires a mine at the given point (where the grenade landed). Done on the next frame: it's called
 	// from the grenade's collision callback, and building a new mine (swapping out the enemy script)
 	// isn't allowed inside physics callbacks.
@@ -222,11 +224,13 @@ public class PlayerSpiderMine : MonoBehaviour
 			where = hit.position;
 		}
 		base.transform.position = where;
-		Vector3 facing = (owner != null) ? owner.transform.forward : base.transform.forward;
+		// Faces where the player is looking (the camera), not the body, which can face elsewhere
+		Vector3 facing = (GameCamera.Instance != null) ? GameCamera.Instance.CameraForward : ((owner != null) ? owner.transform.forward : base.transform.forward);
 		facing.y = 0f;
 		if (facing.sqrMagnitude > 0.001f)
 		{
-			base.transform.rotation = Quaternion.LookRotation(facing);
+			m_Facing = Quaternion.LookRotation(facing.normalized);
+			base.transform.rotation = m_Facing;
 		}
 		base.gameObject.SetActive(true);
 		if (m_Agent != null)
@@ -234,8 +238,10 @@ public class PlayerSpiderMine : MonoBehaviour
 			m_Agent.enabled = m_OnNavMesh;
 			if (m_OnNavMesh)
 			{
+				m_Agent.updateRotation = false; // keeps the landing facing until it has somewhere to go
 				m_Agent.Warp(where);
 			}
+			base.transform.rotation = m_Facing;
 		}
 		m_LandedTime = Time.time;
 		m_NextSeek = Time.time + 0.35f; // a moment to land before it looks for a target
@@ -263,6 +269,10 @@ public class PlayerSpiderMine : MonoBehaviour
 		{
 			m_Target = null;
 			StopMoving();
+			if (m_Agent != null)
+			{
+				m_Agent.updateRotation = false; // stays facing the way it last ran
+			}
 		}
 		if (m_Target == null && Time.time >= m_NextSeek)
 		{
@@ -271,6 +281,7 @@ public class PlayerSpiderMine : MonoBehaviour
 			if (m_Target != null)
 			{
 				m_LastTargetPos = m_Target.Position;
+				m_Agent.updateRotation = true; // turns to run at it
 				m_Agent.SetDestination(m_LastTargetPos);
 				m_NextRepath = Time.time + 0.25f;
 				m_Noticed = false; // not until it gets close (NoticeDistance)
