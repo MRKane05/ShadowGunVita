@@ -22,13 +22,16 @@ public class ProjectileGrenade : Projectile
 
 	public const int ModeSticky = 2;  // stick to the first thing it hits, explode shortly after
 
+	public const int ModeSpider = 3;  // becomes a spider mine where it lands (PlayerSpiderMine)
+
 	public float m_StickyFuse = 1.5f;
 
-	private static readonly Color[] s_ModeColours = new Color[3]
+	private static readonly Color[] s_ModeColours = new Color[4]
 	{
 		new Color(1f, 0.12f, 0.05f, 1f),
 		new Color(1f, 0.85f, 0.05f, 1f),
-		new Color(0.15f, 1f, 0.15f, 1f)
+		new Color(0.15f, 1f, 0.15f, 1f),
+		new Color(0.2f, 0.6f, 1f, 1f)
 	};
 
 	private int m_Mode;
@@ -108,13 +111,24 @@ public class ProjectileGrenade : Projectile
 		SetBlinkerColour(playerFuse);
 		m_PlayHitSound = m_PlayHitSoundCount;
 		Invoke("Explode", m_ExplodeAfter);
+		// Continuous collision: with the prefab's discrete setting a grenade could pass straight
+		// through thin walls and floors between two physics steps and fall out of the level
+		base.GetComponent<Rigidbody>().collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
 		base.GetComponent<Rigidbody>().velocity = base.transform.forward * base.Speed;
 		base.GetComponent<Rigidbody>().SetDensity(1.5f);
 		base.GetComponent<Rigidbody>().WakeUp();
 	}
 
+	// A grenade this far from the player is dropped without exploding (one that got through the
+	// level anyway shouldn't go off somewhere unseen, or drop a spider mine out of reach)
+	public static float MaxDistanceFromPlayer = 120f;
+
 	public override void ProjectileUpdate()
 	{
+		if (Player.Instance != null && Player.Instance.Owner != null && (base.Transform.position - Player.Instance.Owner.Position).sqrMagnitude > MaxDistanceFromPlayer * MaxDistanceFromPlayer)
+		{
+			CancelInvoke("Explode"); // finished: the projectile manager returns it
+		}
 	}
 
 	public override void ProjectileDeinit()
@@ -138,6 +152,12 @@ public class ProjectileGrenade : Projectile
 	internal void Explode()
 	{
 		CancelInvoke("Explode");
+		if (m_Mode == ModeSpider)
+		{
+			// Still flying when the fuse ran out (or never settled): the mine drops here
+			PlayerSpiderMine.Deploy(base.Transform.position, base.Agent, base.Damage);
+			return;
+		}
 		if (m_Explosion != null)
 		{
 			Explosion explosion = Mission.Instance.ExplosionCache.Get(m_Explosion, base.Transform.position + m_ExplosionOffset, base.Transform.rotation, new Transform[2] { base.transform, Settings.IgnoreTransform });
@@ -171,6 +191,30 @@ public class ProjectileGrenade : Projectile
 			if (!m_Stuck)
 			{
 				Stick(collision.transform);
+			}
+			return;
+		}
+		if (m_Mode == ModeSpider)
+		{
+			// Lands on a floor (or hits an enemy): the spider comes out there. Walls just bounce it.
+			bool floor = false;
+			foreach (ContactPoint contact in collision.contacts)
+			{
+				if (contact.normal.y > 0.6f)
+				{
+					floor = true;
+					break;
+				}
+			}
+			if (floor || collision.gameObject.GetComponentInParent<Agent>() != null)
+			{
+				CancelInvoke("Explode");
+				PlayerSpiderMine.Deploy(base.Transform.position, base.Agent, base.Damage);
+			}
+			else if (m_PlayHitSound > 0)
+			{
+				m_PlayHitSound--;
+				PlayHitSound(base.GetComponent<Collider>().gameObject.layer);
 			}
 			return;
 		}

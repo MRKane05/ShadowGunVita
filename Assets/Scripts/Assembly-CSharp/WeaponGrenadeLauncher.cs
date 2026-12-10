@@ -20,6 +20,12 @@ public class WeaponGrenadeLauncher : WeaponBase
 		{
 			ProjectileMode = 2,
 			Pitch = 1.15f
+		}, new FireMode("SPIDER")
+		{
+			// lands as a spider mine that runs at the nearest reachable enemy (PlayerSpiderMine)
+			ProjectileMode = ProjectileGrenade.ModeSpider,
+			AmmoPerShot = PlayerSpiderMine.AmmoCost,
+			Pitch = 1.3f
 		});
 	}
 }
