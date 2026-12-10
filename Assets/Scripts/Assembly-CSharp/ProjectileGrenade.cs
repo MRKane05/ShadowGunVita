@@ -77,8 +77,22 @@ public class ProjectileGrenade : Projectile
 		body.isKinematic = true;
 		base.transform.parent = to;
 		CancelInvoke("Explode");
-		Invoke("Explode", m_StickyFuse);
+		float fuse = m_StickyFuse;
+		// The player's sticky on an enemy (or its shield): a little longer, so their panic shows
+		if (base.Agent != null && base.Agent.IsPlayer)
+		{
+			AgentHuman victim = to.GetComponentInParent<AgentHuman>();
+			if (victim != null && !victim.IsPlayer && victim.IsAlive)
+			{
+				fuse += StickyOnEnemyExtraFuse;
+				EnemyDanger.StickyOn(victim, fuse);
+			}
+		}
+		Invoke("Explode", fuse);
 	}
+
+	// Extra fuse when the player's sticky grenade sticks to an enemy (time for them to react)
+	public static float StickyOnEnemyExtraFuse = 1f;
 
 	private void OnDestroy()
 	{

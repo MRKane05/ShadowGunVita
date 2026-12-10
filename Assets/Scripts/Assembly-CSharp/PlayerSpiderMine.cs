@@ -32,6 +32,9 @@ public class PlayerSpiderMine : MonoBehaviour
 
 	public static float CollectDistance = 1.2f;
 
+	// The target only notices the spider (shouts and runs) once it's this close
+	public static float NoticeDistance = 7f;
+
 	// A mine further than this from the player is removed (e.g. it fell out of the level)
 	public static float DespawnDistance = 60f;
 
@@ -81,6 +84,8 @@ public class PlayerSpiderMine : MonoBehaviour
 	private float m_LandedTime;
 
 	private Vector3 m_LastTargetPos;
+
+	private bool m_Noticed;
 
 	// Fires a mine at the given point (where the grenade landed). Done on the next frame: it's called
 	// from the grenade's collision callback, and building a new mine (swapping out the enemy script)
@@ -209,6 +214,7 @@ public class PlayerSpiderMine : MonoBehaviour
 		m_Damage = damage;
 		m_Target = null;
 		m_Armed = false;
+		m_Noticed = false;
 		NavMeshHit hit;
 		m_OnNavMesh = NavMesh.SamplePosition(where, out hit, 2f, m_AreaMask);
 		if (m_OnNavMesh)
@@ -267,6 +273,7 @@ public class PlayerSpiderMine : MonoBehaviour
 				m_LastTargetPos = m_Target.Position;
 				m_Agent.SetDestination(m_LastTargetPos);
 				m_NextRepath = Time.time + 0.25f;
+				m_Noticed = false; // not until it gets close (NoticeDistance)
 			}
 		}
 		if (m_Target != null)
@@ -291,6 +298,15 @@ public class PlayerSpiderMine : MonoBehaviour
 		Vector3 flat = targetPos - base.transform.position;
 		flat.y = 0f;
 		float distance = flat.magnitude;
+		if (m_Noticed)
+		{
+			EnemyDanger.Follow(m_Target as AgentHuman, base.transform.position, 1f); // keeps them running from it
+		}
+		else if (distance <= NoticeDistance)
+		{
+			m_Noticed = true; // spotted: a shout, then they run
+			EnemyDanger.Warn(m_Target as AgentHuman, base.transform.position, 2f, false, true);
+		}
 		if (distance <= ContactDistance)
 		{
 			Detonate();
@@ -300,6 +316,7 @@ public class PlayerSpiderMine : MonoBehaviour
 		{
 			m_Armed = true;
 			m_ArmTime = Time.time + ArmFuse;
+			EnemyDanger.Leap(m_Target as AgentHuman, base.transform.position); // a last-second dive aside
 			if (m_ArmSound != null && m_Audio != null)
 			{
 				m_Audio.PlayOneShot(m_ArmSound);

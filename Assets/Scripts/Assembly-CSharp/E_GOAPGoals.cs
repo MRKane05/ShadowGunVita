@@ -34,5 +34,6 @@ public enum E_GOAPGoals
 	IdleAnim = 30,
 	Teleport = 31,
 	Suppressed = 32,
-	Count = 33
+	AvoidDanger = 33, // added: GOAPGoalAvoidDanger (spider mines, sticky grenades)
+	Count = 34
 }

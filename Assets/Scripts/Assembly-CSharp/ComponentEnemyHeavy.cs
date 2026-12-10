@@ -41,6 +41,7 @@ public class ComponentEnemyHeavy : ComponentEnemy
 		base.Owner.AddGOAPGoal(E_GOAPGoals.KeepCombatRange);
 		base.Owner.AddGOAPGoal(E_GOAPGoals.KeepCombatRangeTargetCovered);
 		base.Owner.AddGOAPGoal(E_GOAPGoals.SpawnAction);
+		base.Owner.AddGOAPGoal(E_GOAPGoals.AvoidDanger); // added: spider mines and sticky grenades
 		base.Owner.AddGOAPGoal(E_GOAPGoals.Teleport);
 		base.Owner.InitializeGOAP();
 	}

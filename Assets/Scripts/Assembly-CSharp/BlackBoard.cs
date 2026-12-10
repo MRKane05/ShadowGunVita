@@ -385,6 +385,14 @@ public class BlackBoard
 	[NonSerialized]
 	public AgentHuman DangerousEnemy;
 
+	// A point to get away from (added; see EnemyDanger and GOAPGoalAvoidDanger), until DangerUntil.
+	// DangerRunTo: run towards it instead.
+	public Vector3 DangerPosition;
+
+	public float DangerUntil;
+
+	public bool DangerRunTo;
+
 	[NonSerialized]
 	public AgentHuman VisibleTarget;
 
@@ -485,6 +493,8 @@ public class BlackBoard
 		Desires.FireDirection = Owner.Transform.forward;
 		InteractionObject = null;
 		DangerousEnemy = null;
+		DangerUntil = 0f;
+		DangerRunTo = false;
 		Invulnerable = false;
 		AbsorbedDamage = 0f;
 		ReactOnHits = true;

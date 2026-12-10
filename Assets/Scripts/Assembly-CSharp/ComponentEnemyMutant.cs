@@ -51,6 +51,7 @@ public class ComponentEnemyMutant : ComponentEnemy
 		base.Owner.AddGOAPGoal(E_GOAPGoals.HideInCover);
 		base.Owner.AddGOAPGoal(E_GOAPGoals.GetOutOfCover);
 		base.Owner.AddGOAPGoal(E_GOAPGoals.SpawnAction);
+		base.Owner.AddGOAPGoal(E_GOAPGoals.AvoidDanger); // added: spider mines and sticky grenades
 		base.Owner.InitializeGOAP();
 		BlackBoard blackBoard = base.Owner.BlackBoard;
 		blackBoard.ActionHandler = (BlackBoard.AgentActionHandler)Delegate.Combine(blackBoard.ActionHandler, new BlackBoard.AgentActionHandler(HandleAction));

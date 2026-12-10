@@ -22,6 +22,9 @@ internal class GOAPGoalFactory
 		case E_GOAPGoals.FallBack:
 			gOAPGoal = new GOAPGoalFallBack(owner);
 			break;
+		case E_GOAPGoals.AvoidDanger:
+			gOAPGoal = new GOAPGoalAvoidDanger(owner);
+			break;
 		case E_GOAPGoals.RunAway:
 			gOAPGoal = new GOAPGoalRunAway(owner);
 			break;
