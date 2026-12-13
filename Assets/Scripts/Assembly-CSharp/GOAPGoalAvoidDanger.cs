@@ -39,9 +39,9 @@ internal class GOAPGoalAvoidDanger : GOAPGoal
 	public override void CalculateGoalRelevancy()
 	{
 		base.GoalRelevancy = 0f;
-		if (!DangerActive || base.Owner.NavMeshAgent == null)
+		if (!DangerActive || base.Owner.NavMeshAgent == null || EnemyDanger.IsSpawning(base.Owner))
 		{
-			return;
+			return; // never interrupts the spawn walk (see EnemyDanger.IsSpawning)
 		}
 		if (!FindFleePosition(out m_FleePos))
 		{
@@ -105,8 +105,28 @@ internal class GOAPGoalAvoidDanger : GOAPGoal
 
 	public override bool ReplanRequired()
 	{
-		// The danger is over, or (a chasing spider) has moved enough to need a new spot
-		return !DangerActive || (base.Owner.BlackBoard.DangerPosition - m_DangerUsed).sqrMagnitude > 6f;
+		// The planner asks this before IsSatisfied, every update. Answering "yes" once the danger was
+		// over re-planned the goal every frame forever (each re-plan restarted the go-to, so no path
+		// was ever made): the enemy stood still facing the player. Now a finished danger is left to
+		// IsSatisfied, which ends the goal. A chasing danger that has moved re-plans once, to a new
+		// spot worked out here (the re-plan doesn't recalculate it).
+		if (!DangerActive)
+		{
+			return false;
+		}
+		Vector3 danger = base.Owner.BlackBoard.DangerPosition;
+		if ((danger - m_DangerUsed).sqrMagnitude <= 6f)
+		{
+			return false;
+		}
+		m_DangerUsed = danger;
+		Vector3 pos;
+		if (!FindFleePosition(out pos))
+		{
+			return false; // nowhere better: keep going where it was heading
+		}
+		m_FleePos = pos;
+		return true;
 	}
 
 	public override void ChangeCurrentWSForPlanning(WorldState worldState)

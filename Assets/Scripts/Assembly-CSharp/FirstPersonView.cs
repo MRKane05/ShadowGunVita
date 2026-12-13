@@ -141,7 +141,7 @@ public class FirstPersonView : MonoBehaviour
 
 	public float CoverLeanOut = 0.85f; // firing from the end of a cover: sideways lean
 
-	public float CoverEdgePeek = 0.2f; // hiding at the end of a cover: already leaning out this far, to see past it
+	public float CoverEdgePeek = 0.35f; // hiding at the end of a cover: already leaning out this far, to see past it
 
 	public float CoverShotForward = 0.25f; // in cover, shots start this far ahead of the eye (screen centre)
 
@@ -259,6 +259,120 @@ public class FirstPersonView : MonoBehaviour
 	private Transform m_ViewRoot;  // camera space: offset and motions, pivot at the grip
 
 	private Transform m_ViewPivot; // lines the weapon's barrel up with the view, and scales it
+
+	// ---- Animated reload / fire-mode change (added) ----------------------------------------------
+	// Between the root (code motion: sway, bob, kick...) and the pivot sits "AnimBone", at the grip.
+	// Two legacy clips from Resources animate it, the same for every weapon:
+	//   FirstPerson/FP_Reload    sampled by reload progress, so it fits any weapon's reload time
+	//   FirstPerson/FP_FireMode  played at its own speed when the fire mode changes
+	// Key only AnimBone's position/rotation, starting and ending at rest (zero/identity). Without a
+	// clip the old procedural motion is used. Tools > First Person > Create Animation Rig makes a rig
+	// and the two empty clips to key.
+	public const string AnimBoneName = "AnimBone";
+
+	// Shelved for now: off = the procedural reload and fire-mode twitch (preferred in testing). On =
+	// the clips below drive them. Everything else (AnimBone, the rig tool, the clips) stays in place.
+	// Per-weapon versions: FP_Reload_<weapon> / FP_FireMode_<weapon> (E_WeaponType name, e.g.
+	// FP_Reload_Shotgun) are used for that weapon when present, otherwise the shared clips.
+	public static bool UseViewClips = true;
+
+	public const string ReloadClipResource = "FirstPerson/FP_Reload";
+
+	public const string FireModeClipResource = "FirstPerson/FP_FireMode";
+
+	private Transform m_ViewAnim;
+
+	private AnimationClip m_ReloadClip;
+
+	private AnimationClip m_FireModeClip;
+
+	private bool m_ClipsLoaded;
+
+	private E_WeaponType m_ClipsFor = E_WeaponType.None;
+
+	// The clips may be keyed on the rig's root (FirstPersonWeapon) as well as on AnimBone. The code
+	// sets the real root every frame, so clips are sampled on a hidden copy of the rig instead, and
+	// the root's movement away from its rest pose (the clip's last frame) is applied to AnimBone,
+	// with any AnimBone keys on top.
+	private Transform m_ProxyRoot;
+
+	private Transform m_ProxyBone;
+
+	// A reload clip that doesn't start at rest can be eased in over this share of the reload
+	// (0: the clip plays exactly as keyed; the current FP_Reload starts at rest)
+	public float ReloadAnimBlendIn = 0f;
+
+	private void EnsureProxy()
+	{
+		if (m_ProxyRoot != null)
+		{
+			return;
+		}
+		GameObject root = new GameObject("FirstPersonAnimProxy");
+		root.hideFlags = HideFlags.HideAndDontSave;
+		GameObject bone = new GameObject(AnimBoneName);
+		bone.hideFlags = HideFlags.HideAndDontSave;
+		bone.transform.SetParent(root.transform, false);
+		m_ProxyRoot = root.transform;
+		m_ProxyBone = bone.transform;
+	}
+
+	// The clip's pose at a time, as a local offset for AnimBone (weight 0 = rest, 1 = full)
+	private void SampleViewClip(AnimationClip clip, float time, float weight, out Vector3 position, out Quaternion rotation)
+	{
+		EnsureProxy();
+		m_ProxyRoot.localPosition = Vector3.zero;
+		m_ProxyRoot.localRotation = Quaternion.identity;
+		m_ProxyBone.localPosition = Vector3.zero;
+		m_ProxyBone.localRotation = Quaternion.identity;
+		clip.SampleAnimation(m_ProxyRoot.gameObject, clip.length);
+		Vector3 restPos = m_ProxyRoot.localPosition;
+		Quaternion restRot = m_ProxyRoot.localRotation;
+		Quaternion restInv = Quaternion.Inverse(restRot);
+		clip.SampleAnimation(m_ProxyRoot.gameObject, Mathf.Clamp(time, 0f, clip.length));
+		Vector3 rootPos = restInv * (m_ProxyRoot.localPosition - restPos);
+		Quaternion rootRot = restInv * m_ProxyRoot.localRotation;
+		position = rootPos + rootRot * m_ProxyBone.localPosition;
+		rotation = rootRot * m_ProxyBone.localRotation;
+		if (weight < 1f)
+		{
+			position = Vector3.Lerp(Vector3.zero, position, weight);
+			rotation = Quaternion.Slerp(Quaternion.identity, rotation, weight);
+		}
+	}
+
+	private void OnDestroy()
+	{
+		if (m_ProxyRoot != null)
+		{
+			Destroy(m_ProxyRoot.gameObject);
+		}
+	}
+
+	private void LoadViewClips(E_WeaponType weapon)
+	{
+		if (m_ClipsLoaded && m_ClipsFor == weapon)
+		{
+			return;
+		}
+		m_ClipsLoaded = true;
+		m_ClipsFor = weapon;
+		m_ReloadClip = null;
+		m_FireModeClip = null;
+		if (!UseViewClips)
+		{
+			return; // shelved: no clips, so the procedural motion is used
+		}
+		m_ReloadClip = LoadClip(ReloadClipResource, weapon);
+		m_FireModeClip = LoadClip(FireModeClipResource, weapon);
+	}
+
+	// The weapon's own version of a clip if there is one, otherwise the shared clip
+	private static AnimationClip LoadClip(string resource, E_WeaponType weapon)
+	{
+		AnimationClip own = Resources.Load(resource + "_" + weapon, typeof(AnimationClip)) as AnimationClip;
+		return (own != null) ? own : (Resources.Load(resource, typeof(AnimationClip)) as AnimationClip);
+	}
 
 	private WeaponBase m_ViewWeapon;
 
@@ -1053,6 +1167,42 @@ public class FirstPersonView : MonoBehaviour
 		}
 		float twitchT = (Time.time - m_FireModeTwitchStart) / Mathf.Max(0.05f, FireModeTwitchTime);
 		float twitch = (twitchT >= 0f && twitchT < 1f) ? Mathf.Sin(Mathf.Sqrt(twitchT) * Mathf.PI) : 0f; // quick out, slower back
+		// Animated versions (clips in Resources) replace the procedural reload and twitch
+		LoadViewClips(weapon.WeaponType);
+		if (m_ViewAnim != null)
+		{
+			float modeTime = Time.time - m_FireModeTwitchStart;
+			Vector3 animPos;
+			Quaternion animRot;
+			if (m_ReloadClip != null && weapon.IsReloading && weapon.ReloadDuration > 0f)
+			{
+				float p = Mathf.Clamp01(1f - (weapon.ReloadEndTime - Time.timeSinceLevelLoad) / weapon.ReloadDuration);
+				float weight = (ReloadAnimBlendIn > 0f) ? Mathf.SmoothStep(0f, 1f, p / ReloadAnimBlendIn) : 1f;
+				SampleViewClip(m_ReloadClip, p * m_ReloadClip.length, weight, out animPos, out animRot);
+				m_ViewAnim.localPosition = animPos;
+				m_ViewAnim.localRotation = animRot;
+			}
+			else if (m_FireModeClip != null && modeTime >= 0f && modeTime < m_FireModeClip.length)
+			{
+				SampleViewClip(m_FireModeClip, modeTime, 1f, out animPos, out animRot);
+				m_ViewAnim.localPosition = animPos;
+				m_ViewAnim.localRotation = animRot;
+			}
+			else
+			{
+				m_ViewAnim.localPosition = Vector3.zero;
+				m_ViewAnim.localRotation = Quaternion.identity;
+			}
+			if (m_ReloadClip != null)
+			{
+				reloadPos = Vector3.zero;
+				reloadEuler = Vector3.zero;
+			}
+			if (m_FireModeClip != null)
+			{
+				twitch = 0f;
+			}
+		}
 
 		// Comlink dialogue: gun held upright
 		m_Comlink = Mathf.MoveTowards(m_Comlink, owner.BlackBoard.ComlinkOn ? 1f : 0f, dt / Mathf.Max(0.05f, ComlinkBlendTime));
@@ -1146,6 +1296,7 @@ public class FirstPersonView : MonoBehaviour
 			Destroy(m_ViewRoot.gameObject);
 		}
 		m_ViewRoot = null;
+		m_ViewAnim = null;
 		m_ViewPivot = null;
 		m_ViewMuzzle = null;
 		m_ViewShot = null;
@@ -1163,9 +1314,14 @@ public class FirstPersonView : MonoBehaviour
 		m_ViewRoot.parent = camera.transform;
 		m_ViewRoot.localPosition = m_ViewSetup.Offset;
 		m_ViewRoot.localRotation = Quaternion.identity;
+		GameObject animObject = new GameObject(AnimBoneName);
+		m_ViewAnim = animObject.transform;
+		m_ViewAnim.parent = m_ViewRoot;
+		m_ViewAnim.localPosition = Vector3.zero;
+		m_ViewAnim.localRotation = Quaternion.identity;
 		GameObject pivotObject = new GameObject("Pivot");
 		m_ViewPivot = pivotObject.transform;
-		m_ViewPivot.parent = m_ViewRoot;
+		m_ViewPivot.parent = m_ViewAnim;
 		m_ViewPivot.localPosition = Vector3.zero;
 
 		Transform weaponRoot = weapon.transform;

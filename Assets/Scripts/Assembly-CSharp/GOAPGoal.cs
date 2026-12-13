@@ -4,6 +4,15 @@ public abstract class GOAPGoal
 {
 	private GOAPPlan Plan;
 
+	// Read-only, for diagnostics (EnemyDanger's post-roll watch)
+	public GOAPPlan DebugPlan
+	{
+		get
+		{
+			return Plan;
+		}
+	}
+
 	private static int id;
 
 	public int UID;

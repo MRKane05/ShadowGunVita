@@ -5,6 +5,15 @@ public class AnimComponent : MonoBehaviour
 {
 	private AnimFSM FSM;
 
+	// Read-only, for diagnostics (AgentHuman.DebugAIState)
+	public AnimFSM DebugFSM
+	{
+		get
+		{
+			return FSM;
+		}
+	}
+
 	private Animation Animation;
 
 	private AgentHuman Owner;

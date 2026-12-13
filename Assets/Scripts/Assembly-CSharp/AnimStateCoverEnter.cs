@@ -180,12 +180,14 @@ public class AnimStateCoverEnter : AnimState
 		{
 			if (Owner.WorldState.GetWSProperty(E_PropKey.DoSpawnAction).GetBool())
 			{
+				if (Application.isEditor) // diagnostic, editor only
 				Debug.LogWarning(string.Format("[CoverEnter] {0} spawned {1:F1} m from its cover {2} (couldn't walk there): placed at the cover", Owner.name, gap.magnitude, Action.Cover.name));
 				StartPosition = FinalPosition;
 				Transform.position = FinalPosition;
 			}
 			else
 			{
+				if (Application.isEditor) // diagnostic, editor only
 				Debug.LogWarning(string.Format("[CoverEnter] {0} is {1:F1} m from cover {2} (couldn't walk there): entry called off", Owner.name, gap.magnitude, Action.Cover.name));
 				AbortEntry = true;
 			}

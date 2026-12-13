@@ -381,6 +381,19 @@ public class ComponentPlayer : MonoBehaviour
 
 	private void Update()
 	{
+		// [AI] diagnostic (editor only): F10 logs what every enemy in the zone is doing
+		if (Application.isEditor && Input.GetKeyDown(KeyCode.F10) && Mission.Instance != null && Mission.Instance.CurrentGameZone != null)
+		{
+			Debug.Log("[AI] ---- enemies in " + Mission.Instance.CurrentGameZone.name + " ----");
+			foreach (Agent agent in Mission.Instance.CurrentGameZone.Enemies)
+			{
+				AgentHuman enemy = agent as AgentHuman;
+				if (enemy != null)
+				{
+					Debug.Log("[AI] " + EnemyDanger.Describe(enemy) + " at " + enemy.Position.ToString("F2") + " alive " + enemy.IsAlive + " | " + enemy.DebugAIState());
+				}
+			}
+		}
 		UpdateMovingSwitch();
 		GameTrophies.NoteCameraMode(GuiOptions.cameraMode); // for the FPS Pure trophies
 		// Skin test: F8 in the editor, or Select on the Vita, cycles the player skins and saves the

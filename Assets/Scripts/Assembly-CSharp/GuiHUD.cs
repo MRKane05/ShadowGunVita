@@ -1085,7 +1085,63 @@ public class GuiHUD : MonoBehaviour
 
 	public void ShowMessageTimed(E_HudMessageType message, float time)
 	{
+		if (m_OverrideLabel != null && m_OverrideType == message)
+		{
+			RestoreOverrideText(); // a normal message of this type: its own text again
+		}
 		StartCoroutine(_ShowMessageTimed(message, time));
+	}
+
+	// A message shown once with different text (e.g. the grenade pickup layout, normally "PICKED 3
+	// GRENADES", reading "PICKED UP A GRENADE" for a collected spider mine). The layout's own text
+	// is put back when it hides, or straight away if a normal message of that type comes next.
+	private GUIBase_Label m_OverrideLabel;
+
+	private int m_OverrideTextID;
+
+	private E_HudMessageType m_OverrideType = E_HudMessageType.E_NONE;
+
+	private Coroutine m_OverrideRoutine;
+
+	public void ShowMessageTimedText(E_HudMessageType message, string text, float time)
+	{
+		GUIBase_Layout layout = (m_LayoutMessage != null && (int)message >= 0 && (int)message < m_LayoutMessage.Length) ? m_LayoutMessage[(int)message] : null;
+		GUIBase_Label label = (layout != null) ? layout.GetComponentInChildren<GUIBase_Label>(true) : null;
+		if (label == null)
+		{
+			ShowMessageTimed(message, time);
+			return;
+		}
+		RestoreOverrideText();
+		m_OverrideLabel = label;
+		m_OverrideTextID = label.m_TextID;
+		m_OverrideType = message;
+		label.SetNewText(text);
+		m_OverrideRoutine = StartCoroutine(_ShowMessageTimedText(message, time));
+	}
+
+	private IEnumerator _ShowMessageTimedText(E_HudMessageType message, float time)
+	{
+		ShowMessage(message, true);
+		yield return new WaitForSeconds(time);
+		ShowMessage(message, false);
+		m_OverrideRoutine = null;
+		RestoreOverrideText();
+	}
+
+	private void RestoreOverrideText()
+	{
+		if (m_OverrideRoutine != null)
+		{
+			StopCoroutine(m_OverrideRoutine);
+			m_OverrideRoutine = null;
+		}
+		if (m_OverrideLabel != null && m_OverrideTextID != 0)
+		{
+			m_OverrideLabel.SetNewText(m_OverrideTextID);
+		}
+		m_OverrideLabel = null;
+		m_OverrideType = E_HudMessageType.E_NONE;
 	}
 
 	// "NEW SKIN UNLOCKED!" with the skin names on the second line, shown after 'delay' seconds (so

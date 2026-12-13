@@ -364,7 +364,7 @@ public class AgentHuman : Agent, IProjectileHitReceiver
 		base.Transform.position = navPos + Vector3.up * offset;
 		SpawnGroundPos = navPos;
 		HasSpawnGroundOffset = true;
-		if (Mathf.Abs(offset) > 0.05f)
+		if (Application.isEditor && Mathf.Abs(offset) > 0.05f) // diagnostic, editor only
 		{
 			Debug.Log(string.Format("[SpawnGround] {0} at {1}: navmesh y {2:F2}, ground y {3:F2}, lifted {4:F2}", base.name, spawn.name, navPos.y, hit.point.y, offset));
 		}
@@ -485,6 +485,51 @@ public class AgentHuman : Agent, IProjectileHitReceiver
 
 	public void PrepareForStart()
 	{
+	}
+
+	// Drops the current goal and plan so the planner picks a fresh one next update (added). For
+	// actions started from outside the planner (a dive-roll away from a grenade): it was paused
+	// while they ran, and its old plan (e.g. firing from a cover the roll took it out of) may no
+	// longer be able to finish, leaving the enemy stuck.
+	// The goal the AI is working on now (E_INVALID: none)
+	public E_GOAPGoals CurrentGoalType
+	{
+		get
+		{
+			return (GoalManager != null && GoalManager.CurrentGoal != null) ? GoalManager.CurrentGoal.GoalType : E_GOAPGoals.E_INVALID;
+		}
+	}
+
+	// One line on what the AI is doing (diagnostics: EnemyDanger's post-roll watch)
+	public string DebugAIState()
+	{
+		GOAPGoal goal = (GoalManager != null) ? GoalManager.CurrentGoal : null;
+		string action = "-";
+		if (goal != null && goal.DebugPlan != null && goal.DebugPlan.CurrentAction != null)
+		{
+			action = goal.DebugPlan.CurrentAction.Type.ToString();
+		}
+		AnimComponent anim = GetComponent<AnimComponent>();
+		string state = (anim != null && anim.DebugFSM != null && anim.DebugFSM.CurrentAnimState != null) ? anim.DebugFSM.CurrentAnimState.GetType().Name : "?";
+		UnityEngine.AI.NavMeshAgent agent = NavMeshAgent;
+		string nav = "no agent";
+		if (agent != null)
+		{
+			int spawnOnly = UnityEngine.AI.NavMesh.GetAreaFromName("WalkOnlyWhenSpawn");
+			nav = string.Format("enabled {0} onMesh {1} stopped {2} follow {3} path {4}/{5} vel {6:F2} spawnArea {7}", agent.enabled, agent.enabled && agent.isOnNavMesh, agent.enabled && agent.isOnNavMesh && agent.isStopped, agent.updatePosition, agent.hasPath, agent.pathStatus, agent.velocity.magnitude, (spawnOnly >= 0) ? ((agent.areaMask & (1 << spawnOnly)) != 0).ToString() : "n/a");
+		}
+		WorldStateProp spawnProp = WorldState.GetWSProperty(E_PropKey.DoSpawnAction);
+		return string.Format("goal {0} / action {1} | anim {2} | busy {3} cover {4} spawning {5} danger {6:F1}s | {7}",
+			(goal != null) ? goal.GoalType.ToString() : "none", action, state, BlackBoard.BusyAction, IsInCover,
+			spawnProp != null && spawnProp.GetBool(), Mathf.Max(0f, BlackBoard.DangerUntil - Time.timeSinceLevelLoad), nav);
+	}
+
+	public void ReplanNow()
+	{
+		if (GoalManager != null && IsAlive)
+		{
+			GoalManager.Reset();
+		}
 	}
 
 	public void Reset()

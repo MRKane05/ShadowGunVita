@@ -43,6 +43,12 @@ public class ProjectileGrenade : Projectile
 
 	private bool m_Stuck;
 
+	// Enemy reactions (EnemyDanger.GrenadeLanded): when the fuse runs out, and whether the enemies
+	// near a settled player grenade have been told yet
+	private float m_FuseEnd;
+
+	private bool m_EnemiesWarned;
+
 	private Renderer m_Blinker;
 
 	private MaterialPropertyBlock m_BlinkerProps;
@@ -89,6 +95,7 @@ public class ProjectileGrenade : Projectile
 			}
 		}
 		Invoke("Explode", fuse);
+		m_FuseEnd = Time.time + fuse;
 	}
 
 	// Extra fuse when the player's sticky grenade sticks to an enemy (time for them to react)
@@ -125,6 +132,8 @@ public class ProjectileGrenade : Projectile
 		SetBlinkerColour(playerFuse);
 		m_PlayHitSound = m_PlayHitSoundCount;
 		Invoke("Explode", m_ExplodeAfter);
+		m_FuseEnd = Time.time + m_ExplodeAfter;
+		m_EnemiesWarned = false;
 		// Continuous collision: with the prefab's discrete setting a grenade could pass straight
 		// through thin walls and floors between two physics steps and fall out of the level
 		base.GetComponent<Rigidbody>().collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
@@ -142,6 +151,19 @@ public class ProjectileGrenade : Projectile
 		if (Player.Instance != null && Player.Instance.Owner != null && (base.Transform.position - Player.Instance.Owner.Position).sqrMagnitude > MaxDistanceFromPlayer * MaxDistanceFromPlayer)
 		{
 			CancelInvoke("Explode"); // finished: the projectile manager returns it
+			return;
+		}
+		// The player's grenade has settled (rolled to a near stop, or stuck) with time left: enemies
+		// nearby get a chance to dive-roll clear. Impact grenades go off at once; spider mines have
+		// their own reactions; rocket cluster bomblets aren't the launcher's.
+		if (!m_EnemiesWarned && base.Agent != null && base.Agent.IsPlayer && Settings.Weapon == E_WeaponType.GrenadeLauncher && (m_Mode == ModeTimed || m_Mode == ModeSticky))
+		{
+			Rigidbody body = base.GetComponent<Rigidbody>();
+			if (m_Stuck || (body != null && body.velocity.sqrMagnitude < 4f))
+			{
+				m_EnemiesWarned = true;
+				EnemyDanger.GrenadeLanded(base.Transform.position, m_FuseEnd - Time.time);
+			}
 		}
 	}
 

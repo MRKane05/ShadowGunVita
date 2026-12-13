@@ -327,7 +327,9 @@ public class PlayerSpiderMine : MonoBehaviour
 		{
 			m_Armed = true;
 			m_ArmTime = Time.time + ArmFuse;
-			EnemyDanger.Leap(m_Target as AgentHuman, base.transform.position); // a last-second dive aside
+			// A last-second escape: a dive-roll (after a random reaction, maybe too late) for those that
+			// can, otherwise the sidestep dive
+			EnemyDanger.ReactAfterDelay(m_Target as AgentHuman, base.transform.position, ArmFuse);
 			if (m_ArmSound != null && m_Audio != null)
 			{
 				m_Audio.PlayOneShot(m_ArmSound);
@@ -383,7 +385,7 @@ public class PlayerSpiderMine : MonoBehaviour
 		}
 		if (GuiHUD.Instance != null)
 		{
-			GuiHUD.Instance.ShowMessageTimed(GuiHUD.WeaponAmmoMessage(E_WeaponType.GrenadeLauncher), GuiHUD.InfoMessageTime);
+			GuiHUD.Instance.ShowMessageTimedText(GuiHUD.WeaponAmmoMessage(E_WeaponType.GrenadeLauncher), (AmmoCost == 1) ? "PICKED UP A GRENADE" : "PICKED UP " + AmmoCost + " GRENADES", GuiHUD.InfoMessageTime);
 		}
 		Despawn();
 	}
