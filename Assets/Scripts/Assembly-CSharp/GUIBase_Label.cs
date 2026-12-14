@@ -334,6 +334,23 @@ public class GUIBase_Label : GUIBase_Callback
 
 	private Vector2 GetTextSize()
 	{
+		Vector2 lineSize;
+		Vector2 size = MeasureString(text, out lineSize);
+		m_LineSize = lineSize;
+		return size;
+	}
+
+	// The size a string would have in this label's font, without changing the label (added: the
+	// skins screen measured its word-wrap by setting each candidate line on the visible label,
+	// rebuilding it dozens of times per change, which flashed on screen)
+	public Vector2 MeasureText(string inText)
+	{
+		Vector2 lineSize;
+		return MeasureString(inText, out lineSize);
+	}
+
+	private Vector2 MeasureString(string text, out Vector2 lineSize)
+	{
 		Vector2 inTexPos = Vector2.zero;
 		Vector2 zero = Vector2.zero;
 		Vector2 zero2 = Vector2.zero;
@@ -372,9 +389,9 @@ public class GUIBase_Label : GUIBase_Callback
 				}
 			}
 		}
-		m_LineSize = zero2;
+		lineSize = zero2;
 		zero3.x = Mathf.Max(zero3.x, zero2.x);
-		m_LineSize.x = zero3.x;
+		lineSize.x = zero3.x;
 		zero3.y = zero2.y * (float)num + (float)(num - 1) * lineSpace;
 		return zero3;
 	}

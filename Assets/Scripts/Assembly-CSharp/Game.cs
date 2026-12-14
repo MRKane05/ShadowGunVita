@@ -684,6 +684,11 @@ public class Game : MonoBehaviour
 		if (GameState != E_GameState.MainMenu)
 		{
 			Time.timeScale = 1f;
+			// The pause menu pauses all audio (GuiHUD.SwitchToIngameMenu) and only resuming the game
+			// undid it: quitting to the main menu from there left the whole sound system paused,
+			// so the menu had no music and no button sounds. Global, so it carries across scenes.
+			AudioListener.pause = false;
+			AudioListener.volume = 1f;
 			StartCoroutine(LoadScene(MainMenuLevelName));
 		}
 	}

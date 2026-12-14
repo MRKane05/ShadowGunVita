@@ -184,7 +184,7 @@ public static class PlayerSkins
 				}
 				if (Flavour.Length > 0)
 				{
-					text += "\n" + Flavour;
+					text += "\n\n" + Flavour; // a blank line sets the flavour text apart
 				}
 				return text;
 			}
@@ -313,20 +313,20 @@ public static class PlayerSkins
 		{
 			Health = 1.25f, RegenRate = 1.3f, Speed = 0.9f,
 			Perks = "+25% HEALTH, FASTER HEALING", Costs = "-10% SPEED",
-			Flavour = "MUTATED IN THE DOCTOR'S TANKS TO SOAK UP PUNISHMENT."
+			Flavour = "MUTATED IN THE DOCTOR'S TANKS TO SOAK UP PUNISHMENT AND LAY DOWN LEAD."
 		}),
 		Skin.FromPrefab("Shielder", "enemies/EnemyShielder").WithCards(4).WithStats(new SkinStats
 		{
 			DamageTaken = 0.75f, Speed = 1.1f, Health = 0.75f,
 			Perks = "TAKES 25% LESS DAMAGE, +10% SPEED", Costs = "-25% HEALTH",
-			Flavour = "LIGHT ARMOUR, QUICK FEET. LETS THE SHIELD DO THE WORK."
+			Flavour = "LIGHT ON ARMOUR, QUICK ON HIS FEET, HE LETS THE SHIELD DO THE WORK."
 		}),
 		Skin.FromPrefab("Elite", "enemies/EnemyElite").WithCards(6).WithStats(new SkinStats
 		{
 			DamageDealt = 1.15f, Health = 0.85f,
 			StartWeapons = new E_WeaponType[1] { E_WeaponType.GrenadeLauncher },
 			Perks = "+15% DAMAGE, STARTS WITH GRENADE LAUNCHER", Costs = "-15% HEALTH",
-			Flavour = "THE DOCTOR'S BEST SOLDIERS. HIT HARD, AND NEVER HOLD BACK."
+			Flavour = "THE DOCTOR'S BEST SOLDIERS. THEY HIT HARD, AND NEVER HOLD BACK."
 		}),
 		Skin.FromPrefab("Heavy", "enemies/EnemyHeavy").WithCards(9).WithStats(new SkinStats
 		{
@@ -355,7 +355,7 @@ public static class PlayerSkins
 		{
 			Speed = 1.07f, Roll = 1.25f, RegenRate = 0.75f,
 			Perks = "+7% SPEED, LONGER ROLL", Costs = "SLOWER HEALING",
-			Flavour = "BUILT FOR LOOKS AND AGILITY, NOT FOR SELF-REPAIR."
+			Flavour = "BUILT FOR LOOKS, BRAINS, AND AGILITY, NOT FOR COMBAT."
 		}),
 		// Dr Simon's mechanical body (the level 5 boss; "MongoMan" / Enemy_MinibossL05 in the game's
 		// files), skinned in Blender to the player's skeleton from the parts kit (Tools > Skins >

@@ -52,6 +52,35 @@ public class ComponentWeapons : MonoBehaviour
 		if (CurrentWeapon != E_WeaponType.None && Owner.IsAlive)
 		{
 			WeaponBase weaponBase = Weapons[CurrentWeapon];
+			// A panic burst at a spider mine (EnemyDanger.PanicFire): fires at it while it's in front
+			if (!Owner.IsPlayer && Owner.BlackBoard.PanicFireUntil > Time.timeSinceLevelLoad)
+			{
+				Vector3 at = Owner.BlackBoard.PanicFireAt - weaponBase.ShotPos;
+				Vector3 flat = new Vector3(at.x, 0f, at.z);
+				Vector3 facing = new Vector3(Owner.Forward.x, 0f, Owner.Forward.z);
+				float angle = Vector3.Angle(flat, facing);
+				bool shot = false;
+				bool ducked = Owner.IsInCover && !EnemyDanger.IsAimingFromCover(Owner as AgentHuman);
+				if (ducked)
+				{
+					PanicLog(angle, false, weaponBase, true); // ducked behind cover: waits for the pop-up
+					return;
+				}
+				if (flat.sqrMagnitude > 0.01f && angle < 75f)
+				{
+					if (!weaponBase.IsBusy() && weaponBase.ClipAmmo > 0)
+					{
+						AgentActionAttack panicShot = AgentActionFactory.Create(AgentActionFactory.E_Type.Attack) as AgentActionAttack;
+						panicShot.AttackDir = at.normalized;
+						Owner.BlackBoard.ActionAdd(panicShot);
+						shot = true;
+						EnemyDanger.PanicShotFired(Owner); // may "hit" the spider and set it off early
+					}
+					PanicLog(angle, shot, weaponBase, false);
+					return;
+				}
+				PanicLog(angle, false, weaponBase, false);
+			}
 			if (!weaponBase.IsBusy() && Owner.BlackBoard.Desires.WeaponTriggerOn && weaponBase.ClipAmmo > 0)
 			{
 				AgentActionAttack agentActionAttack = AgentActionFactory.Create(AgentActionFactory.E_Type.Attack) as AgentActionAttack;
@@ -59,6 +88,21 @@ public class ComponentWeapons : MonoBehaviour
 				Owner.BlackBoard.ActionAdd(agentActionAttack);
 			}
 		}
+	}
+
+	// [Panic] diagnostic (editor only, a few times a second): what a panic burst at a spider does
+	private float m_NextPanicLog;
+
+	[System.Diagnostics.Conditional("UNITY_EDITOR")]
+	private void PanicLog(float angle, bool shot, WeaponBase weapon, bool ducked)
+	{
+		if (Time.time < m_NextPanicLog)
+		{
+			return;
+		}
+		m_NextPanicLog = Time.time + 0.2f;
+		string state = ducked ? "ducked in cover (waits for the pop-up)" : (shot ? "SHOT at the spider" : ((angle >= 75f) ? "not facing it (" + angle.ToString("F0") + " deg): normal fire" : (weapon.IsBusy() ? "weapon busy" : "clip empty")));
+		Debug.Log("[Roll] [Panic] " + Owner.name + " burst: " + state + " | trigger " + Owner.BlackBoard.Desires.WeaponTriggerOn + " ammo " + weapon.ClipAmmo);
 	}
 
 	public void AddWeapon(E_WeaponType weapon)

@@ -110,11 +110,15 @@ public class GameCamera : MonoBehaviour
 			if (stray != null)
 			{
 				stray.enabled = false;
-				Camera extra = GetComponent<Camera>();
-				if (extra != null)
-				{
-					extra.enabled = false;
-				}
+			}
+			// A Camera on this object (not the real one, its child) draws the whole scene a second
+			// time; the stray bloom's RequireComponent left one in level 10, which stays even with
+			// the bloom script removed
+			Camera extra = GetComponent<Camera>();
+			if (extra != null && extra != Camera)
+			{
+				extra.enabled = false;
+				Debug.LogWarning("GameCamera: switched off a second Camera on " + base.name + " (it would draw the scene twice); remove it from the scene");
 			}
 			MobileBloomSettingsHandler handler = GetComponent<MobileBloomSettingsHandler>();
 			if (handler != null)

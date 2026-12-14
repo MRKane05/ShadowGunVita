@@ -627,8 +627,24 @@ public class GuiMainMenu : MonoBehaviour
 		}
 		PlaceSkinHint();
 		text = WrapSkinHint(text);
+		if (text == m_SkinHintShown)
+		{
+			return; // same text: leave the label alone
+		}
+		m_SkinHintShown = text;
 		m_SkinHintLabel.SetNewText(text);
+		// The label builds its letters around the widget's original position, and the widget only
+		// moves them to where the label actually is (PlaceSkinHint moved it) in its GUIUpdate, which
+		// the GUI manager runs once a frame, before this menu input. So the new text drew for one
+		// frame at the original spot. Running that update now puts the letters in place at once.
+		GUIBase_Widget widget = m_SkinHintLabel.Widget;
+		if (widget != null && m_LayoutSkins != null && m_LayoutSkins.IsVisible())
+		{
+			widget.GUIUpdate(m_LayoutSkins.m_FadeAlpha);
+		}
 	}
+
+	private string m_SkinHintShown;
 
 	// Puts the hint's top-left corner just right of the picture, level with its top, and lets lines
 	// run to the right edge of the last card column. Worked out in world space from the widgets
@@ -697,7 +713,29 @@ public class GuiMainMenu : MonoBehaviour
 
 	// Word-wraps the hint to the window's width (measured with the label's own font), keeping its
 	// line breaks, up to SkinHintMaxLines lines
+	// Wrapped hints, so switching back to a skin doesn't wrap it again (cleared if the width changes)
+	private readonly System.Collections.Generic.Dictionary<string, string> m_WrappedHints = new System.Collections.Generic.Dictionary<string, string>();
+
+	private float m_WrappedHintsWidth = -1f;
+
 	private string WrapSkinHint(string text)
+	{
+		if (m_WrappedHintsWidth != m_SkinHintMaxWidth)
+		{
+			m_WrappedHints.Clear();
+			m_WrappedHintsWidth = m_SkinHintMaxWidth;
+		}
+		string cached;
+		if (m_WrappedHints.TryGetValue(text, out cached))
+		{
+			return cached;
+		}
+		string wrapped = WrapSkinHintNow(text);
+		m_WrappedHints[text] = wrapped;
+		return wrapped;
+	}
+
+	private string WrapSkinHintNow(string text)
 	{
 		System.Text.StringBuilder result = new System.Text.StringBuilder();
 		int lines = 0;
@@ -711,8 +749,9 @@ public class GuiMainMenu : MonoBehaviour
 					continue;
 				}
 				string candidate = (line.Length == 0) ? word : (line + " " + word);
-				m_SkinHintLabel.SetNewText(candidate);
-				if (line.Length > 0 && m_SkinHintLabel.textSize.x > m_SkinHintMaxWidth)
+				// Measured off-screen (MeasureText): setting each candidate on the visible label
+				// rebuilt it word by word, which flashed
+				if (line.Length > 0 && m_SkinHintLabel.MeasureText(candidate).x > m_SkinHintMaxWidth)
 				{
 					if (lines > 0)
 					{
@@ -734,6 +773,13 @@ public class GuiMainMenu : MonoBehaviour
 					result.Append('\n');
 				}
 				result.Append(line);
+				lines++;
+			}
+			else if (lines > 0)
+			{
+				// A blank line in the text ("\n\n"): kept as a gap (it used to be dropped, as a
+				// paragraph with no words)
+				result.Append('\n');
 				lines++;
 			}
 		}

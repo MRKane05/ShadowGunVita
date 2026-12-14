@@ -152,7 +152,8 @@ public class Mission : MonoBehaviour
 		AudioListener.pause = false;
 		while (Time.realtimeSinceStartup - beginFadeTime <= fadeTime)
 		{
-			float volume = targetVolume * Mathf.Max((Time.realtimeSinceStartup - beginFadeTime) / fadeTime, 1f);
+			// (was Mathf.Max(..., 1), always at least 1: the "fade" jumped straight to full volume)
+			float volume = targetVolume * Mathf.Min((Time.realtimeSinceStartup - beginFadeTime) / fadeTime, 1f);
 			AudioListener.volume = volume;
 			yield return new WaitForEndOfFrame();
 		}

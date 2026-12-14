@@ -393,6 +393,14 @@ public class BlackBoard
 
 	public bool DangerRunTo;
 
+	// A panic burst at a player spider mine (added; EnemyDanger.PanicFire): until PanicFireUntil the
+	// weapon fires at PanicFireAt (ComponentWeapons), whatever the planner is doing
+	public Vector3 PanicFireAt;
+
+	public float PanicFireUntil;
+
+	public Transform PanicFireTarget; // the spider being fired at
+
 	[NonSerialized]
 	public AgentHuman VisibleTarget;
 
@@ -495,6 +503,8 @@ public class BlackBoard
 		DangerousEnemy = null;
 		DangerUntil = 0f;
 		DangerRunTo = false;
+		PanicFireUntil = 0f;
+		PanicFireTarget = null;
 		Invulnerable = false;
 		AbsorbedDamage = 0f;
 		ReactOnHits = true;

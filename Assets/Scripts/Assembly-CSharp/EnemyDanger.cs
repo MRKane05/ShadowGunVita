@@ -16,9 +16,28 @@ public static class EnemyDanger
 	// (It's the spawn goal actually running that matters. The DoSpawnAction flag isn't a guide: it is
 	// only cleared when that goal ends, and an enemy that went straight into the fight never ran it,
 	// so it stayed set for life and those enemies never reacted to anything.)
+	// Only the risky part of a spawn counts: walking the spawn-only navmesh (interrupted there, it
+	// would be stranded on it) or playing a scripted spawn animation (e.g. a jump down). Enemies
+	// whose spawn goal is just standing, patrolling or waiting in ambush on the normal floor (as at
+	// the start of a level) react like anyone else.
 	public static bool IsSpawning(AgentHuman enemy)
 	{
-		return enemy != null && enemy.CurrentGoalType == E_GOAPGoals.SpawnAction;
+		if (enemy == null || enemy.CurrentGoalType != E_GOAPGoals.SpawnAction)
+		{
+			return false;
+		}
+		SpawnPointEnemy spawn = enemy.BlackBoard.SpawnPointEnemy;
+		if (spawn != null && spawn.InitState == SpawnPointEnemy.E_InitState.PlayAnim)
+		{
+			return true;
+		}
+		int spawnOnly = NavMesh.GetAreaFromName("WalkOnlyWhenSpawn");
+		if (spawnOnly < 0)
+		{
+			return false;
+		}
+		NavMeshHit hit;
+		return NavMesh.SamplePosition(enemy.Position, out hit, 1f, NavMesh.AllAreas) && (hit.mask & (1 << spawnOnly)) != 0;
 	}
 
 	// Tells an enemy to get away from (or, runTo, to run towards) a point for a while
@@ -85,9 +104,122 @@ public static class EnemyDanger
 	// A chasing spider makes any other enemy it passes this close get out of its way
 	public static float SpiderBrushRadius = 3f;
 
-	// The spider's target has spotted it: it shouts; nearby allies scatter, one calls it out
-	public static void SpiderSpotted(AgentHuman target, Vector3 spider)
+	// ---- Panic fire at spider mines (an effect: the spider isn't hit) ------------------------------
+	// Allies near a spider's target may fire a short burst at it instead of scattering. Their shots
+	// land on the floor around it (the spider is on Ignore Raycast, so they pass through it).
+	public static int MaxPanicFirers = 2;
+
+	public static float PanicFireChance = 1f; // TESTING at 1: every eligible ally (up to MaxPanicFirers)
+
+	public static float PanicBurstMin = 0.8f;
+
+	public static float PanicBurstMax = 1.4f;
+
+	public static float PanicFireCooldown = 4f;
+
+	// Chance each panic shot "hits" the spider and sets it off early, where it is (the normal
+	// explosion, so firing at one that's already close can still catch them)
+	public static float ShotDownChancePerShot = 0.08f;
+
+	// From ComponentWeapons: a panic shot went out at the spider this enemy is firing at
+	public static void PanicShotFired(AgentHuman shooter)
 	{
+		if (shooter == null || shooter.BlackBoard.PanicFireTarget == null || Random.value >= ShotDownChancePerShot)
+		{
+			return;
+		}
+		PlayerSpiderMine mine = shooter.BlackBoard.PanicFireTarget.GetComponent<PlayerSpiderMine>();
+		if (mine != null && mine.ShootDown())
+		{
+			RollLog("[Panic] " + Describe(shooter) + " shot the spider down");
+		}
+	}
+
+	// Can this enemy stop and shoot at a spider? Not grenadiers (they'd hit their own side; they
+	// try to escape instead), and not in cover, busy, spawning, or without ammo.
+	private static bool CanPanicFire(AgentHuman enemy, out string why)
+	{
+		why = null;
+		if (enemy == null || !enemy.IsAlive)
+		{
+			why = "dead";
+		}
+		else if (enemy.IsEnteringToCover || (enemy.IsInCover && !IsAimingFromCover(enemy)))
+		{
+			why = "in cover, not aiming"; // crouched behind it: no firing pose to shoot with
+		}
+		else if (enemy.BlackBoard.BusyAction)
+		{
+			why = "busy";
+		}
+		else if (IsSpawning(enemy))
+		{
+			why = "spawning";
+		}
+		else if (enemy.GetComponent<ComponentEnemyKamikaze>() != null)
+		{
+			why = "kamikaze";
+		}
+		else
+		{
+			ComponentWeapons weapons = enemy.WeaponComponent;
+			WeaponBase weapon = (weapons != null) ? weapons.GetCurrentWeapon() : null;
+			if (weapon == null)
+			{
+				why = "no weapon";
+			}
+			else if (weapons.CurrentWeapon == E_WeaponType.GrenadeLauncherMutant)
+			{
+				why = "grenadier";
+			}
+			else if (weapon.ClipAmmo <= 0)
+			{
+				why = "empty clip";
+			}
+			else if (enemy.BlackBoard.PanicFireUntil + PanicFireCooldown >= Time.timeSinceLevelLoad)
+			{
+				why = "cooling down";
+			}
+		}
+		return why == null;
+	}
+
+	// In cover and popped up aiming over it (the cover-fire pose): its shots look right
+	public static bool IsAimingFromCover(AgentHuman enemy)
+	{
+		if (enemy == null || !enemy.IsInCover || enemy.WorldState == null)
+		{
+			return false;
+		}
+		WorldStateProp prop = enemy.WorldState.GetWSProperty(E_PropKey.CoverState);
+		return prop != null && prop.GetCoverState() == E_CoverState.Aim;
+	}
+
+	// A burst at the spider, following it as it runs
+	private static System.Collections.IEnumerator PanicFire(AgentHuman enemy, Transform spider)
+	{
+		float end = Time.timeSinceLevelLoad + Random.Range(PanicBurstMin, PanicBurstMax);
+		enemy.BlackBoard.PanicFireUntil = end;
+		enemy.BlackBoard.PanicFireTarget = spider;
+		RollLog(Describe(enemy) + ": panic fire at the spider");
+		while (Time.timeSinceLevelLoad < end && enemy != null && enemy.IsAlive && spider != null && spider.gameObject.activeInHierarchy)
+		{
+			Vector2 spread = Random.insideUnitCircle * 0.6f;
+			enemy.BlackBoard.PanicFireAt = spider.position + new Vector3(spread.x, 0.05f, spread.y);
+			yield return null;
+		}
+		if (enemy != null)
+		{
+			enemy.BlackBoard.PanicFireUntil = Mathf.Min(enemy.BlackBoard.PanicFireUntil, Time.timeSinceLevelLoad);
+			enemy.BlackBoard.PanicFireTarget = null;
+		}
+	}
+
+	// The spider's target has spotted it: it shouts; nearby allies either fire a burst at it or
+	// scatter, and one calls it out
+	public static void SpiderSpotted(AgentHuman target, Transform spiderTransform)
+	{
+		Vector3 spider = spiderTransform.position;
 		Bark(target, false);
 		if (Mission.Instance == null || Mission.Instance.CurrentGameZone == null || target == null)
 		{
@@ -95,14 +227,46 @@ public static class EnemyDanger
 		}
 		float r2 = CalloutRadius * CalloutRadius;
 		AgentHuman caller = null;
+		int firers = 0;
+		RollLog("[Panic] " + Describe(target) + " spotted the spider; allies within " + CalloutRadius + " m:");
 		foreach (Agent agent in Mission.Instance.CurrentGameZone.Enemies)
 		{
 			AgentHuman ally = agent as AgentHuman;
-			if (ally == null || ally == target || !ally.IsAlive || (ally.Position - target.Position).sqrMagnitude > r2)
+			if (ally == null || ally == target || !ally.IsAlive)
 			{
 				continue;
 			}
-			Warn(ally, spider, 1.2f, false, false);
+			float distance = Vector3.Distance(ally.Position, target.Position);
+			if (distance * distance > r2)
+			{
+				RollLog("[Panic]   " + Describe(ally) + " " + distance.ToString("F1") + " m: too far");
+				continue;
+			}
+			string why;
+			float dice = Random.value;
+			if (firers >= MaxPanicFirers)
+			{
+				why = "enough firers";
+			}
+			else if (dice >= PanicFireChance)
+			{
+				why = "chance (" + dice.ToString("F2") + ")";
+			}
+			else
+			{
+				CanPanicFire(ally, out why);
+			}
+			if (why == null)
+			{
+				firers++;
+				RollLog("[Panic]   " + Describe(ally) + " " + distance.ToString("F1") + " m: FIRES");
+				Mission.Instance.StartCoroutine(PanicFire(ally, spiderTransform)); // stands and shoots at it
+			}
+			else
+			{
+				RollLog("[Panic]   " + Describe(ally) + " " + distance.ToString("F1") + " m: scatters (" + why + ")");
+				Warn(ally, spider, 1.2f, false, false);
+			}
 			if (caller == null)
 			{
 				caller = ally;
@@ -292,8 +456,13 @@ public static class EnemyDanger
 	// (Leap) and then a run from it. fuseLeft: time until it goes off.
 	public static void ReactAfterDelay(AgentHuman enemy, Vector3 from, float fuseLeft)
 	{
-		if (enemy == null || enemy.IsPlayer || !enemy.IsAlive || IsSpawning(enemy))
+		if (enemy == null || enemy.IsPlayer || !enemy.IsAlive)
 		{
+			return;
+		}
+		if (IsSpawning(enemy))
+		{
+			RollLog(Describe(enemy) + ": ignores it (mid-spawn: on the spawn-only navmesh or a spawn animation)");
 			return;
 		}
 		float chance = RollChance(enemy);

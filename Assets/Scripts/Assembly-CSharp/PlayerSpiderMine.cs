@@ -319,7 +319,7 @@ public class PlayerSpiderMine : MonoBehaviour
 		{
 			m_Noticed = true; // spotted: a shout, then they run; nearby allies scatter and call it out
 			EnemyDanger.Warn(m_Target as AgentHuman, base.transform.position, 2f, false, false);
-			EnemyDanger.SpiderSpotted(m_Target as AgentHuman, base.transform.position);
+			EnemyDanger.SpiderSpotted(m_Target as AgentHuman, base.transform);
 		}
 		if (Time.time >= m_NextBrush)
 		{
@@ -442,6 +442,17 @@ public class PlayerSpiderMine : MonoBehaviour
 			}
 		}
 		return best;
+	}
+
+	// Set off early by enemy fire (EnemyDanger.PanicShotFired). False: not out (already gone).
+	public bool ShootDown()
+	{
+		if (!base.gameObject.activeInHierarchy || !s_Active.Contains(this))
+		{
+			return false;
+		}
+		Detonate();
+		return true;
 	}
 
 	private void Detonate()
