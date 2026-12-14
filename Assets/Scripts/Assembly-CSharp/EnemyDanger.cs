@@ -50,13 +50,98 @@ public static class EnemyDanger
 		enemy.BlackBoard.DangerUntil = Mathf.Max(enemy.BlackBoard.DangerUntil, Time.timeSinceLevelLoad + seconds);
 	}
 
+	// Barks: at most one every BarkGap seconds across all enemies, so a group doesn't talk over
+	// itself (they're all reactions to the same thing)
+	public static float BarkGap = 0.45f;
+
+	private static float s_NextBark;
+
 	public static void Bark(AgentHuman enemy)
 	{
-		ComponentEnemy voice = enemy.GetComponent<ComponentEnemy>();
-		if (voice != null)
+		Bark(enemy, false);
+	}
+
+	// callout: the alert line ("watch out!") rather than a frightened one
+	public static bool Bark(AgentHuman enemy, bool callout)
+	{
+		if (enemy == null || !enemy.IsAlive || Time.timeSinceLevelLoad < s_NextBark)
 		{
-			voice.PlayKickedVoice();
+			return false;
 		}
+		ComponentEnemy voice = enemy.GetComponent<ComponentEnemy>();
+		if (voice == null || !voice.PlayDangerVoice(callout))
+		{
+			return false;
+		}
+		s_NextBark = Time.timeSinceLevelLoad + BarkGap;
+		return true;
+	}
+
+	// ---- Group awareness --------------------------------------------------------------------------
+	// When an enemy realises a spider is on it, allies this close to it scatter briefly, and one of
+	// them calls it out
+	public static float CalloutRadius = 8f;
+
+	// A chasing spider makes any other enemy it passes this close get out of its way
+	public static float SpiderBrushRadius = 3f;
+
+	// The spider's target has spotted it: it shouts; nearby allies scatter, one calls it out
+	public static void SpiderSpotted(AgentHuman target, Vector3 spider)
+	{
+		Bark(target, false);
+		if (Mission.Instance == null || Mission.Instance.CurrentGameZone == null || target == null)
+		{
+			return;
+		}
+		float r2 = CalloutRadius * CalloutRadius;
+		AgentHuman caller = null;
+		foreach (Agent agent in Mission.Instance.CurrentGameZone.Enemies)
+		{
+			AgentHuman ally = agent as AgentHuman;
+			if (ally == null || ally == target || !ally.IsAlive || (ally.Position - target.Position).sqrMagnitude > r2)
+			{
+				continue;
+			}
+			Warn(ally, spider, 1.2f, false, false);
+			if (caller == null)
+			{
+				caller = ally;
+			}
+		}
+		if (caller != null && Mission.Instance != null)
+		{
+			Mission.Instance.StartCoroutine(BarkLater(caller, true, BarkGap + 0.05f)); // after the target's own shout
+		}
+	}
+
+	// A chasing spider passing close to enemies other than its target
+	public static void SpiderBrush(AgentHuman target, Vector3 spider)
+	{
+		if (Mission.Instance == null || Mission.Instance.CurrentGameZone == null)
+		{
+			return;
+		}
+		float r2 = SpiderBrushRadius * SpiderBrushRadius;
+		foreach (Agent agent in Mission.Instance.CurrentGameZone.Enemies)
+		{
+			AgentHuman other = agent as AgentHuman;
+			if (other == null || other == target || !other.IsAlive || (other.Position - spider).sqrMagnitude > r2)
+			{
+				continue;
+			}
+			bool fresh = other.BlackBoard.DangerUntil <= Time.timeSinceLevelLoad;
+			Warn(other, spider, 1f, false, false);
+			if (fresh && Random.value < 0.35f)
+			{
+				Bark(other, false);
+			}
+		}
+	}
+
+	private static System.Collections.IEnumerator BarkLater(AgentHuman enemy, bool callout, float delay)
+	{
+		yield return new WaitForSeconds(delay);
+		Bark(enemy, callout);
 	}
 
 	// A quick dive to the side, away from the danger (the dodge-strafe animation). Only out of cover,
@@ -231,13 +316,21 @@ public static class EnemyDanger
 		}
 		if (roll && Roll(enemy, from))
 		{
+			if (Random.value < 0.6f)
+			{
+				Bark(enemy, false); // a shout as it dives
+			}
 			yield break;
 		}
 		// No roll (can't, or couldn't now): the sidestep dive if there's room and it isn't in cover,
 		// then run from it (the run takes over once the dive ends)
 		bool leapt = Leap(enemy, from);
 		RollLog(Describe(enemy) + ": " + (leapt ? "sidestep dive" : "no sidestep (cover, busy or no room)") + ", then running");
-		Warn(enemy, from, dangerLeft, false, !leapt && Random.value < 0.5f);
+		if (Random.value < 0.6f)
+		{
+			Bark(enemy, false);
+		}
+		Warn(enemy, from, dangerLeft, false, false);
 	}
 
 	// Rolls away from a point if this enemy's chance comes up. False: it didn't (no roll).

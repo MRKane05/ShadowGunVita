@@ -364,6 +364,33 @@ public class ComponentEnemy : MonoBehaviour
 		}
 	}
 
+	// A bark for danger (added; EnemyDanger): a Fear line, or the alert/callout line when 'callout'
+	// or when it has no Fear lines. Plays regardless of the shared speech timer (it's a reaction),
+	// and holds back the ambient chatter afterwards. False: no clip.
+	public bool PlayDangerVoice(bool callout)
+	{
+		AudioClip clip = callout ? SeeEnemy : Fear;
+		if (clip == null)
+		{
+			clip = callout ? Fear : SeeEnemy;
+		}
+		if (clip == null)
+		{
+			clip = Aggro;
+		}
+		if (clip == null)
+		{
+			clip = FriendInjuryDeath;
+		}
+		if (clip == null)
+		{
+			return false;
+		}
+		Owner.SoundPlay(clip);
+		DontSpeakTimer = Mathf.Max(DontSpeakTimer, Time.timeSinceLevelLoad + 3f);
+		return true;
+	}
+
 	private void UpdateSpeech()
 	{
 		if (!Owner.IsVisible || Owner.BlackBoard.Stop || !Owner.IsAlive || Owner.BlackBoard.BusyAction || DontSpeakTimer > Time.timeSinceLevelLoad)

@@ -87,6 +87,8 @@ public class PlayerSpiderMine : MonoBehaviour
 
 	private bool m_Noticed;
 
+	private float m_NextBrush;
+
 	private Quaternion m_Facing = Quaternion.identity;
 
 	// Fires a mine at the given point (where the grenade landed). Done on the next frame: it's called
@@ -315,8 +317,14 @@ public class PlayerSpiderMine : MonoBehaviour
 		}
 		else if (distance <= NoticeDistance)
 		{
-			m_Noticed = true; // spotted: a shout, then they run
-			EnemyDanger.Warn(m_Target as AgentHuman, base.transform.position, 2f, false, true);
+			m_Noticed = true; // spotted: a shout, then they run; nearby allies scatter and call it out
+			EnemyDanger.Warn(m_Target as AgentHuman, base.transform.position, 2f, false, false);
+			EnemyDanger.SpiderSpotted(m_Target as AgentHuman, base.transform.position);
+		}
+		if (Time.time >= m_NextBrush)
+		{
+			m_NextBrush = Time.time + 0.4f;
+			EnemyDanger.SpiderBrush(m_Target as AgentHuman, base.transform.position); // others it runs past
 		}
 		if (distance <= ContactDistance)
 		{
