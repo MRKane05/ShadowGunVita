@@ -182,8 +182,20 @@ public class GameCamera : MonoBehaviour
 			RaycastHit raycastHit = array2[i];
 			if (raycastHit.collider.gameObject.layer != InteractionObject.UseLayer && !raycastHit.collider.isTrigger && !(raycastHit.collider == IgnoredCollider))
 			{
+				// A collider already touching the cast's start (the head) is reported with distance 0
+				// and point (0,0,0): using it put the camera at the world origin, outside the level
+				// (seen during the kick, when the head comes close to a kicked enemy or a wall).
+				// Skip those.
+				if (raycastHit.distance <= 0f && raycastHit.point == Vector3.zero)
+				{
+					LogCameraOverlap(raycastHit.collider);
+					continue;
+				}
 				CameraTransform.position = raycastHit.point + raycastHit.normal * 0.3f;
 				Camera.nearClipPlane = 0.05f;
+				// The hits are sorted nearest first: stop at the first one. Going on let a farther
+				// hit win and put the camera behind the nearer wall.
+				break;
 			}
 		}
 		CameraTransform.rotation = desiredCameraTransform.rotation;
@@ -191,6 +203,12 @@ public class GameCamera : MonoBehaviour
 		{
 			FirstPerson.Apply(CameraTransform, Camera);
 		}
+	}
+
+	[System.Diagnostics.Conditional("UNITY_EDITOR")]
+	private void LogCameraOverlap(Collider collider)
+	{
+		Debug.Log("[Camera] cast start overlaps " + collider.name + " (layer " + LayerMask.LayerToName(collider.gameObject.layer) + "), skipped");
 	}
 
 	private void Update()

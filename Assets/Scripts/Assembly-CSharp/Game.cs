@@ -651,7 +651,10 @@ public class Game : MonoBehaviour
 	{
 		int num = 0;
 		//PROBLEM: All missions unlocked for testing
-		num = 10; // ((inDlc != 0) ? PlayerPrefs.GetInt("MissionsUnlocked" + inDlc, 0) : PlayerPrefs.GetInt("MissionsUnlocked", 0));
+		num = ((inDlc != 0) ? PlayerPrefs.GetInt("MissionsUnlocked" + inDlc, 0) : PlayerPrefs.GetInt("MissionsUnlocked", 0));
+#if UNITY_EDITOR
+		num = 10;
+#endif
 		E_GameType e_GameType = E_GameType.SinglePlayer;
 		string text = PlayerPrefs.GetString(string.Concat(e_GameType, "Level"), string.Empty);
 		if (text != string.Empty)
